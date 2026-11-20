@@ -66,7 +66,8 @@ def get_sqlite_setting(key: str) -> str:
     return row[0] if row else ""
 
 def measure_pws_mb():
-    cmd = 'Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.Name -like "*Musick*" -or $_.Name -like "*python*" } | Measure-Object -Property WorkingSetPrivate -Sum | Select-Object -ExpandProperty Sum'
+    my_pid = os.getpid()
+    cmd = f'Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object {{ ($_.Name -like "*Musick*") -or ($_.Name -like "*python*" -and $_.IDProcess -ne {my_pid}) }} | Measure-Object -Property WorkingSetPrivate -Sum | Select-Object -ExpandProperty Sum'
     res = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True)
     try:
         total_bytes = int(res.stdout.strip())
