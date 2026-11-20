@@ -284,6 +284,7 @@ export const SearchPage: React.FC = () => {
       {/* Kolom Pencarian */}
       <div style={{ position: 'relative', marginBottom: '24px' }}>
         <input
+          id="input-search"
           type="text"
           value={inputVal}
           onChange={(e) => setInputVal(e.target.value)}
