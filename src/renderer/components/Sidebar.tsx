@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigation, type PageId } from '../contexts/NavigationContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import { ID_STRINGS } from '../../shared/i18n/id';
@@ -8,6 +8,15 @@ export const Sidebar: React.FC = () => {
   const { currentPage, navigateTo, selectedPlaylistId, navigateToPlaylist } = useNavigation();
   const { playlists, likedTracks } = useLibrary();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [appVersion, setAppVersion] = useState('0.2.4');
+
+  useEffect(() => {
+    if (window.musicApi?.getAppInfo) {
+      window.musicApi.getAppInfo().then((info) => {
+        if (info?.version) setAppVersion(info.version);
+      }).catch(() => {});
+    }
+  }, []);
 
   const navItems: { id: PageId; label: string; icon: string; count?: number }[] = [
     { id: 'home', label: ID_STRINGS.nav.home, icon: '🏠' },
@@ -19,6 +28,7 @@ export const Sidebar: React.FC = () => {
   return (
     <aside
       className="sidebar"
+      id="sidebar"
       style={{
         width: '240px',
         backgroundColor: '#000000',
@@ -48,7 +58,7 @@ export const Sidebar: React.FC = () => {
           <h1 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0, color: '#ffffff' }}>
             {ID_STRINGS.app.title}
           </h1>
-          <span style={{ fontSize: '11px', color: '#b3b3b3' }}>v0.2.3</span>
+          <span style={{ fontSize: '11px', color: '#b3b3b3' }}>v{appVersion}</span>
         </div>
       </div>
 
