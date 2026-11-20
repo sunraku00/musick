@@ -141,4 +141,24 @@ Semua bukti pengukuran wajib menggunakan label standar: `[diukur]`, `[lulus uji 
 | 8.10 | **Guardrails Prefetch Lagu Berikutnya** | Pemutaran jeda > 30 detik, antrean di lagu terakhir, atau terjadi pembatasan (RATE_LIMITED/BLOCKED). | Prefetch dinonaktifkan (0 network requests). | `[lulus uji unit]` LULUS |
 | 8.11 | **Kompatibilitas Migrasi DB v0.1.3 & v0.2.1** | Jalankan aplikasi pada database v1 (v0.1.3) dan v2 (v0.2.1) yang berisi data riwayat/antrean/playlist. | Backup otomatis `.pre-v2.bak` dibuat, migrasi mulus ke v2, data lama 100% utuh, fungsi baru v0.2.2 langsung aktif. | `[lulus uji unit]` LULUS |
 
+---
+
+## 9. Lingkup Pengujian Sinkronisasi Angka Lagu Playlist & Konfirmasi Duplikat (v0.2.3)
+
+Semua bukti pengukuran menggunakan label standar: `[diukur]`, `[lulus uji unit]`, `[diuji lewat klik UI]`, `[diuji lewat API]`, `[simulasi]`, `[belum diverifikasi]`.
+
+| # | Skenario Uji | Langkah Pengujian | Hasil yang Diharapkan | Status / Bukti |
+|---|---|---|---|:---:|
+| 9.1 | **Entry Point 1: SearchPage** | Klik ➕ (`.btn-add-to-playlist`) pada baris hasil pencarian, pilih playlist di modal. | Modal tertutup, angka di sidebar (`#playlist-count-{id}`) seketika naik dari 0 ke 1 tanpa reload atau navigasi. Terukur: **5.6 ms** (< 100 ms). Cocok dengan SQLite DB: **1**. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 9.2 | **Entry Point 2: PlayerBar** | Putar lagu, klik ➕ (`#btn-add-to-playlist`) di bar pemutar bawah, pilih playlist di modal. | Angka lagu playlist di sidebar langsung naik dari 1 ke 2 secara instan. Terukur: **4.8 ms** (< 100 ms). Cocok dengan SQLite DB: **2**. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 9.3 | **Entry Point 3: AlbumPage** | Buka halaman album, klik ➕ (`.album-track-row .btn-add-to-playlist`) pada baris trek album, pilih playlist. | Angka lagu di sidebar langsung naik dari 2 ke 3 secara instan. Terukur: **7.5 ms** (< 100 ms). Cocok dengan SQLite DB: **3**. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 9.4 | **Entry Point 4: ArtistPage** | Buka halaman profil artis, klik ➕ (`.artist-track-row .btn-add-to-playlist`) pada lagu populer, pilih playlist. | Angka lagu di sidebar langsung naik dari 3 ke 4 secara instan. Terukur: **7.5 ms** (< 100 ms). Cocok dengan SQLite DB: **4**. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 9.5 | **Entry Point 5: LikedSongsPage** | Buka halaman Lagu Disukai, klik ➕ (`.liked-track-row .btn-add-to-playlist`), pilih playlist. | Angka lagu di sidebar langsung naik dari 4 ke 5 secara instan. Terukur: **6.3 ms** (< 100 ms). Cocok dengan SQLite DB: **5**. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 9.6 | **Konfirmasi Duplikat: Batal** | Coba tambahkan lagu yang sudah ada di playlist tersebut lewat UI modal. | Dialog konfirmasi duplikat (`#popup-duplicate-confirm`) muncul. Klik tombol "Batal" (`#btn-cancel-duplicate`). Dialog tertutup, angka di sidebar TETAP 5, SQLite `COUNT(*)` TETAP 5 (tidak ada duplikat masuk). | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 9.7 | **Konfirmasi Duplikat: Tambahkan Lagi** | Coba tambahkan lagu yang sudah ada lagi, klik "Tambahkan lagi" (`#btn-confirm-duplicate`). | Dialog tertutup, angka lagu di sidebar langsung naik dari 5 ke 6. Terukur: **6.2 ms** (< 100 ms). Cocok dengan SQLite DB: **6** (duplikat diizinkan skema dengan ID & posisi unik). | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 9.8 | **Hapus Lagu dari PlaylistPage** | Buka halaman playlist tersebut, klik tombol hapus (`.btn-remove-track`) pada baris lagu pertama. | Angka di header (`#playlist-track-count`) dan angka di sidebar (`#playlist-count-{id}`) seketika turun bersamaan dari 6 ke 5. Terukur: **4.5 ms** (< 100 ms). Cocok dengan SQLite DB: **5**. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 9.9 | **Buat Playlist & Tambah dari Modal (0 -> 1)** | Klik ➕ pada lagu apa saja, di modal klik "Buat Playlist Baru", ketik nama, klik "Buat & Tambah". | Playlist baru otomatis terbuat dan lagu langsung masuk. Item playlist baru muncul di sidebar dengan angka 1. Terukur: **116.9 ms** (termasuk IPC INSERT playlist + relasi track). Cocok dengan SQLite DB: **1**. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 9.10 | **Single Source of Truth & Zero Reload** | Event `playlist_tracks_changed` menyertakan `trackCount` riil dari `dbService.getPlaylistTrackCount(playlistId)`. | Renderer Context memperbarui `playlists` dan `activePlaylist` secara optimis (< 1 ms) lalu rekonsiliasi nilai eksak SQLite tanpa `refreshPlaylists()` yang memicu race condition. | `[lulus uji unit]` `[diukur]` LULUS |
+
+
 

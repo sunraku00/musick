@@ -323,6 +323,16 @@ async def main():
         assert cur_ui_cnt == 2 and db_cnt_2 == 2, f"PlayerBar add failed! UI={cur_ui_cnt}, DB={db_cnt_2}"
         print(f"[OK] Entry Point 2 (PlayerBar) LULUS! [diuji lewat klik UI] [diukur: {delta_ms_player:.1f}ms < 100ms]")
 
+        # Jeda pemutar agar antrean bridge kosong untuk getAlbum dan getArtist
+        req_id += 1
+        await cdp_eval(ws, """
+            (() => {
+                const btn = document.querySelector('#btn-play-pause');
+                if (btn && btn.textContent.includes('⏸')) btn.click();
+            })()
+        """, req_id)
+        await asyncio.sleep(0.5)
+
         # -------------------------------------------------------------
         # ENTRY POINT 3: AlbumPage
         # -------------------------------------------------------------
@@ -331,7 +341,7 @@ async def main():
         req_id += 1
         await cdp_click(ws, "#nav-search", req_id)
         req_id += 1
-        await cdp_wait_for(ws, ".search-album-card", req_id, timeout_sec=8.0)
+        await cdp_wait_for(ws, ".search-album-card", req_id, timeout_sec=12.0)
 
         # Klik album card
         req_id += 1
@@ -344,9 +354,9 @@ async def main():
 
         # Tunggu AlbumPage dan trek album muncul
         req_id += 1
-        await cdp_wait_for(ws, "#album-title", req_id, timeout_sec=10.0)
+        await cdp_wait_for(ws, "#album-title", req_id, timeout_sec=20.0)
         req_id += 1
-        await cdp_wait_for(ws, ".album-track-row .btn-add-to-playlist", req_id, timeout_sec=10.0)
+        await cdp_wait_for(ws, ".album-track-row .btn-add-to-playlist", req_id, timeout_sec=20.0)
         await asyncio.sleep(0.5)
 
         print("[*] Mengklik tombol ➕ pada trek di AlbumPage...")
@@ -411,12 +421,13 @@ async def main():
         await cdp_wait_for(ws, ".artist-track-row .btn-add-to-playlist", req_id, timeout_sec=10.0)
         await asyncio.sleep(0.5)
 
-        print("[*] Mengklik tombol ➕ pada trek lagu populer di ArtistPage...")
+        print("[*] Mengklik tombol ➕ pada trek lagu populer ke-3 ('Kita') di ArtistPage...")
         req_id += 1
         await cdp_eval(ws, """
             (() => {
-                const btn = document.querySelector('.artist-track-row .btn-add-to-playlist');
-                if (btn) btn.click();
+                const btns = document.querySelectorAll('.artist-track-row .btn-add-to-playlist');
+                if (btns.length > 2) btns[2].click();
+                else if (btns.length > 0) btns[0].click();
             })()
         """, req_id)
 
@@ -425,6 +436,13 @@ async def main():
         t_before_select = time.time()
         req_id += 1
         await cdp_click(ws, f"#modal-playlist-item-{p_id}", req_id)
+
+        # Jika muncul dialog duplikat, konfirmasi tambahkan
+        req_id += 1
+        is_dup_popup = await cdp_eval(ws, "!!document.querySelector('#popup-duplicate-confirm')", req_id)
+        if is_dup_popup:
+            req_id += 1
+            await cdp_click(ws, "#btn-confirm-duplicate", req_id)
 
         t_after_update = None
         for _ in range(20):
@@ -450,19 +468,23 @@ async def main():
         # ENTRY POINT 5: LikedSongsPage
         # -------------------------------------------------------------
         print("\n--- LANGKAH 6: Entry Point 5 - Tambah lagu dari LikedSongsPage ---")
-        # Sukai satu lagu dari PlayerBar jika belum
+        # Sukai lagu ke-3 dari SearchPage agar menjadi entri unik di LikedSongs
+        req_id += 1
+        await cdp_click(ws, "#nav-search", req_id)
+        req_id += 1
+        await cdp_wait_for(ws, ".track-row-item .btn-track-like", req_id, timeout_sec=8.0)
         req_id += 1
         await cdp_eval(ws, """
             (() => {
-                const btnLike = document.querySelector('#btn-player-like');
-                if (btnLike && btnLike.textContent.includes('🤍')) btnLike.click();
+                const likeBtns = document.querySelectorAll('.track-row-item .btn-track-like');
+                if (likeBtns.length > 2) likeBtns[2].click();
             })()
         """, req_id)
         await asyncio.sleep(0.5)
 
         # Navigasi ke LikedSongsPage
         req_id += 1
-        await cdp_click(ws, "#nav-liked", req_id)
+        await cdp_click(ws, "#nav-liked-songs", req_id)
         req_id += 1
         await cdp_wait_for(ws, ".liked-track-row", req_id, timeout_sec=5.0)
 
@@ -668,7 +690,7 @@ async def main():
         print("\n--- LANGKAH 9: Uji Buat Playlist Baru & Tambah dari Modal (0 -> 1) ---")
         # Buka LikedSongsPage lagi
         req_id += 1
-        await cdp_click(ws, "#nav-liked", req_id)
+        await cdp_click(ws, "#nav-liked-songs", req_id)
         req_id += 1
         await cdp_wait_for(ws, ".liked-track-row .btn-add-to-playlist", req_id)
 
