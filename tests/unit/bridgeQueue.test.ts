@@ -121,4 +121,39 @@ describe('BridgeManager Queue and Priority Tests (B3)', () => {
     // Hanya boleh memanggil bridge 1 kali karena pemanggilan kedua diambil dari cache
     expect(mockBridge.resolveStream).toHaveBeenCalledTimes(1);
   });
+
+  it('harus membatalkan (supersede) permintaan resolve yang mengantre saat ada resolve baru masuk (B5: latest-wins resolve)', async () => {
+    const manager = new BridgeManager();
+    const mockStdin = {
+      writable: true,
+      write: vi.fn(),
+    };
+    (manager as any).child = {
+      pid: undefined,
+      killed: false,
+      stdin: mockStdin,
+    };
+
+    // Buat isExecuting = true agar request berikutnya antre di queue
+    (manager as any).isExecuting = true;
+
+    // Masukkan resolve 1
+    const pResolve1 = manager.resolveStream('song-A');
+    // Masukkan resolve 2
+    const pResolve2 = manager.resolveStream('song-B').catch(() => {});
+
+    // pResolve1 harus ditolak dengan SUPERSEDED saat resolve 2 masuk
+    await expect(pResolve1).rejects.toThrow(MusicSourceError);
+    await pResolve1.catch((err) => {
+      expect(err.code).toBe('SUPERSEDED');
+    });
+
+    // Cek antrean: hanya resolve 2 (song-B) yang tersisa
+    const queue = (manager as any).queue;
+    expect(queue.length).toBe(1);
+    expect(queue[0].params.sourceId).toBe('song-B');
+
+    (manager as any).cleanupChild();
+    await pResolve2;
+  });
 });

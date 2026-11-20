@@ -7,8 +7,8 @@ export const SettingsPage: React.FC = () => {
   const [activeSourceName, setActiveSourceName] = useState<string>('Memuat...');
   const [keepPlayingOnScreenOff, setKeepPlayingOnScreenOff] = useState<boolean>(true);
   const [appInfo, setAppInfo] = useState<{ version: string; commitHash: string }>({
-    version: '0.2.4',
-    commitHash: '2a66145',
+    version: '0.2.5',
+    commitHash: 'm2-2b',
   });
 
   const [clearStatus, setClearStatus] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export const SettingsPage: React.FC = () => {
           const [activeId, sources, info, savedPowerSetting] = await Promise.all([
             window.musicApi.getActiveSource(),
             window.musicApi.listSources(),
-            window.musicApi.getAppInfo ? window.musicApi.getAppInfo() : Promise.resolve({ version: '0.2.4', commitHash: '2a66145' }),
+            window.musicApi.getAppInfo ? window.musicApi.getAppInfo() : Promise.resolve({ version: '0.2.5', commitHash: 'm2-2b' }),
             window.musicApi.dbGetSetting ? window.musicApi.dbGetSetting('keepPlayingOnScreenOff') : Promise.resolve(null),
           ]);
           const match = sources.find((s) => s.id === activeId);

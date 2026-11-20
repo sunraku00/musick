@@ -220,6 +220,7 @@ describe('PlayerStateMachine Unit Tests', () => {
     expect(sm.getState().currentIndex).toBe(1);
 
     // Lagu 2 berhasil diputar dan berjalan stabil selama 6 detik
+    sm.onStreamResolved();
     sm.onTimeUpdate(6, 200);
 
     expect(sm.getState().consecutiveSkips).toBe(0);
@@ -387,6 +388,114 @@ describe('PlayerStateMachine Unit Tests', () => {
       expect(titles).toEqual(['Lagu Keempat', 'Lagu Pertama', 'Lagu Kedua', 'Lagu Ketiga']);
       expect(sm.getState().currentTrack?.title).toBe('Lagu Kedua');
       expect(sm.getState().currentIndex).toBe(2); // t2 sekarang di indeks 2
+    });
+  });
+
+  describe('Fitur B5: Ketahanan Pergantian Lagu, Token & Reset Posisi', () => {
+    it('pemilihan lagu eksplisit (playIndex) menaikkan playRequestId, mereset positionSec ke 0, dan memancarkan startPositionSec=0', () => {
+      const sm = new PlayerStateMachine();
+      const events: any[] = [];
+      sm.subscribe((e) => events.push(e));
+
+      sm.setQueue(mockTracks, 0);
+      sm.onStreamResolved();
+      sm.onTimeUpdate(75, 180); // Lagu A diputar sampai detik ke-75
+
+      expect(sm.getState().positionSec).toBe(75);
+      const tokenA = sm.getState().playRequestId;
+
+      // Pengguna mengklik Lagu B (indeks 1)
+      sm.playIndex(1);
+
+      const stateB = sm.getState();
+      expect(stateB.currentIndex).toBe(1);
+      expect(stateB.positionSec).toBe(0); // Posisi WAJIB reset ke 0
+      expect(stateB.status).toBe('loading');
+      expect(stateB.playRequestId).toBeGreaterThan(tokenA); // Token WAJIB naik
+
+      const needResolveEvents = events.filter((e) => e.type === 'NEED_RESOLVE');
+      const lastResolve = needResolveEvents[needResolveEvents.length - 1];
+      expect(lastResolve.track.id).toBe('mock:t2');
+      expect(lastResolve.startPositionSec).toBe(0); // startPositionSec WAJIB 0
+      expect(lastResolve.playRequestId).toBe(stateB.playRequestId);
+    });
+
+    it('onTimeUpdate diabaikan saat status loading sehingga tidak menimpa posisi lagu baru dengan audio lama', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 0);
+      sm.onStreamResolved();
+      sm.onTimeUpdate(60, 180);
+
+      // Klik lagu B
+      sm.playIndex(1);
+      expect(sm.getState().status).toBe('loading');
+      expect(sm.getState().positionSec).toBe(0);
+
+      // Simulasi residual audio event dari lagu A yang masih terlambat terpanggil
+      sm.onTimeUpdate(62, 180);
+
+      // Posisi tetap harus 0, tidak boleh tertimpa menjadi 62!
+      expect(sm.getState().positionSec).toBe(0);
+    });
+
+    it('onStreamResolved dengan playRequestId usang tidak boleh mengubah status ke playing (diabaikan)', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 0);
+      const token1 = sm.getState().playRequestId;
+
+      // Pengguna cepat mengklik lagu kedua sebelum lagu 1 selesai di-resolve
+      sm.playIndex(1);
+      const token2 = sm.getState().playRequestId;
+      expect(token2).toBeGreaterThan(token1);
+
+      // Stream untuk lagu 1 selesai terlambat
+      sm.onStreamResolved(token1);
+
+      // Status harus tetap loading (menunggu stream token2), bukan playing lagu 1!
+      expect(sm.getState().status).toBe('loading');
+
+      // Ketika stream token2 selesai
+      sm.onStreamResolved(token2);
+      expect(sm.getState().status).toBe('playing');
+    });
+
+    it('pause() saat status loading mengubah status ke paused dan tidak otomatis play saat resolve selesai', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 0);
+      expect(sm.getState().status).toBe('loading');
+
+      // Pengguna menekan jeda saat masih loading
+      sm.pause();
+      expect(sm.getState().status).toBe('paused');
+
+      // Stream selesai di-resolve
+      sm.onStreamResolved(sm.getState().playRequestId);
+
+      // Status harus tetap paused
+      expect(sm.getState().status).toBe('paused');
+    });
+
+    it('handleStreamError pada lagu yang sama mempertahankan startPositionSec dan playRequestId', () => {
+      const sm = new PlayerStateMachine();
+      const events: any[] = [];
+      sm.subscribe((e) => events.push(e));
+
+      sm.setQueue(mockTracks, 0);
+      sm.onStreamResolved();
+      sm.onTimeUpdate(40, 180);
+
+      const tokenBefore = sm.getState().playRequestId;
+
+      // Terjadi error stream di detik 40
+      sm.handleStreamError('NETWORK', 'Alamat stream kedaluwarsa');
+
+      const needResolveEvents = events.filter((e) => e.type === 'NEED_RESOLVE');
+      const lastResolve = needResolveEvents[needResolveEvents.length - 1];
+
+      // Pada pemulihan stream LAGU YANG SAMA, startPositionSec dan playRequestId dipertahankan
+      expect(lastResolve.startPositionSec).toBe(40);
+      expect(lastResolve.playRequestId).toBe(tokenBefore);
+      expect(lastResolve.track.id).toBe('mock:t1');
     });
   });
 });

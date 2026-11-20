@@ -270,6 +270,17 @@ export class BridgeManager {
       });
     }
 
+    // 2. Buang permintaan resolve lama & prefetch yang masih mengantre jika ada resolve baru (B5: latest-wins resolve)
+    if (method === 'resolve') {
+      this.queue = this.queue.filter((item) => {
+        if (item.method === 'resolve' || item.method === 'prefetch') {
+          item.reject(new MusicSourceError('SUPERSEDED', 'Permintaan resolve/prefetch dibatalkan karena lagu digantikan'));
+          return false;
+        }
+        return true;
+      });
+    }
+
     const id = this.nextId++;
 
     return new Promise<T>((resolve, reject) => {

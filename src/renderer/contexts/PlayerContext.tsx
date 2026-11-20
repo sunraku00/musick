@@ -47,6 +47,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stalledTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const activePlayRequestIdRef = useRef<number>(0);
 
   // Inisialisasi audio element sekali
   useEffect(() => {
@@ -72,7 +73,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
 
     audio.addEventListener('timeupdate', () => {
-      machine.onTimeUpdate(audio.currentTime, audio.duration);
+      if (machine.getState().status === 'playing') {
+        machine.onTimeUpdate(audio.currentTime, audio.duration);
+      }
     });
 
     audio.addEventListener('ended', () => {
@@ -215,16 +218,19 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
         // Sinkronisasi audio element
         if (audioRef.current) {
-          if (event.state.status === 'playing' && audioRef.current.paused) {
+          if (event.state.status === 'loading' || event.state.status === 'paused') {
+            // Jeda seketika (<100 ms) saat berpindah atau memuat lagu baru
+            if (!audioRef.current.paused) {
+              audioRef.current.pause();
+            }
+          } else if (event.state.status === 'playing' && audioRef.current.paused) {
             audioRef.current.play().catch((e) => console.warn('Auto-play blocked or delayed:', e.message));
-          } else if (event.state.status === 'paused' && !audioRef.current.paused) {
-            audioRef.current.pause();
           }
 
           audioRef.current.volume = event.state.volume;
           audioRef.current.muted = event.state.isMuted;
 
-          if (Math.abs(audioRef.current.currentTime - event.state.positionSec) > 1.5) {
+          if (event.state.status === 'playing' && Math.abs(audioRef.current.currentTime - event.state.positionSec) > 1.5) {
             audioRef.current.currentTime = event.state.positionSec;
           }
         }
@@ -252,6 +258,16 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           }
         }
       } else if (event.type === 'NEED_RESOLVE') {
+        activePlayRequestIdRef.current = event.playRequestId;
+        // Jeda dan bersihkan audio lama seketika (<100 ms) sebelum resolve dimulai
+        if (audioRef.current) {
+          audioRef.current.pause();
+          if (event.startPositionSec === 0) {
+            audioRef.current.src = '';
+            audioRef.current.currentTime = 0;
+          }
+        }
+
         try {
           const api = window.musicApi;
           if (!api) throw new Error('API musicApi tidak tersedia');
@@ -267,15 +283,29 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const stream = await Promise.race([resolvePromise, timeoutPromise]);
           clearTimeout(timeoutHandle!);
 
+          // Latest-wins: jika pengguna sudah memilih lagu lain sebelum resolve ini selesai, buang!
+          if (activePlayRequestIdRef.current !== event.playRequestId) {
+            console.log(`[PlayerContext] Resolve lama #${event.playRequestId} dibuang karena ada permintaan baru #${activePlayRequestIdRef.current}`);
+            return;
+          }
+
           if (audioRef.current) {
             audioRef.current.src = stream.url;
-            if (event.startPositionSec > 0) {
-              audioRef.current.currentTime = event.startPositionSec;
+            audioRef.current.currentTime = event.startPositionSec || 0;
+
+            // Jika pengguna menjeda saat pemuatan sedang berjalan, jangan putar audio
+            if (machine.getState().status === 'paused') {
+              console.log('[PlayerContext] Pemutaran tetap dijeda sesuai instruksi pengguna saat loading');
+              return;
             }
+
             audioRef.current.play().catch((e) => console.warn('Auto-play blocked or delayed:', e.message));
-            machine.onStreamResolved();
+            machine.onStreamResolved(event.playRequestId);
           }
         } catch (err: any) {
+          if (activePlayRequestIdRef.current !== event.playRequestId) {
+            return;
+          }
           const code = err?.code || 'TIMEOUT';
           const msg = err?.message || 'Gagal menyelesaikan alamat stream (melebihi 8 detik)';
           console.warn('[PlayerContext] Gagal resolve stream:', code, msg);

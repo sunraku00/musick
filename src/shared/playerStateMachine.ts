@@ -26,11 +26,12 @@ export interface PlayerState {
   error: PlayerError | null;
   repeatMode: RepeatMode;
   isShuffled: boolean;
+  playRequestId: number;
 }
 
 export type PlayerEvent =
   | { type: 'STATE_CHANGED'; state: PlayerState }
-  | { type: 'NEED_RESOLVE'; track: Track; startPositionSec: number }
+  | { type: 'NEED_RESOLVE'; track: Track; startPositionSec: number; playRequestId: number }
   | { type: 'TOAST'; message: string };
 
 export class PlayerStateMachine {
@@ -47,6 +48,7 @@ export class PlayerStateMachine {
   private error: PlayerError | null = null;
   private repeatMode: RepeatMode = 'off';
   private isShuffled: boolean = false;
+  private playRequestId: number = 0;
 
   private listeners: ((event: PlayerEvent) => void)[] = [];
 
@@ -87,6 +89,7 @@ export class PlayerStateMachine {
       error: this.error ? { ...this.error } : null,
       repeatMode: this.repeatMode,
       isShuffled: this.isShuffled,
+      playRequestId: this.playRequestId,
     };
   }
 
@@ -171,6 +174,7 @@ export class PlayerStateMachine {
   playIndex(index: number): void {
     if (index < 0 || index >= this.queue.length) return;
 
+    this.playRequestId += 1;
     this.currentIndex = index;
     const track = this.queue[index];
     this.status = 'loading';
@@ -180,13 +184,16 @@ export class PlayerStateMachine {
     this.error = null;
 
     this.notifyStateChange();
-    this.emit({ type: 'NEED_RESOLVE', track, startPositionSec: 0 });
+    this.emit({ type: 'NEED_RESOLVE', track, startPositionSec: 0, playRequestId: this.playRequestId });
   }
 
   /**
    * Mengatur stream siap dimainkan (dipanggil oleh audio engine setelah resolveStream sukses).
    */
-  onStreamResolved(): void {
+  onStreamResolved(requestId?: number): void {
+    if (requestId !== undefined && requestId !== this.playRequestId) {
+      return;
+    }
     if (this.status === 'loading') {
       this.status = 'playing';
       this.notifyStateChange();
@@ -232,6 +239,11 @@ export class PlayerStateMachine {
   }
 
   onTimeUpdate(currentSec: number, durationSec?: number): void {
+    // Abaikan jika tidak sedang playing (mencegah residual audio menimpa posisi 0)
+    if (this.status !== 'playing') {
+      return;
+    }
+
     this.positionSec = Math.max(0, currentSec);
     if (durationSec && durationSec > 0) {
       this.durationSec = durationSec;
@@ -295,6 +307,7 @@ export class PlayerStateMachine {
         type: 'NEED_RESOLVE',
         track: currentTrack,
         startPositionSec: this.positionSec,
+        playRequestId: this.playRequestId,
       });
       return;
     }
