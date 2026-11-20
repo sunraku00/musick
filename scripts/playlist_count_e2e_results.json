@@ -1,35 +1,35 @@
 {
   "version": "0.2.3",
-  "timestamp": "2026-11-20 16:57:21",
+  "timestamp": "2026-11-20 17:03:52",
   "tests": {
     "entry_search": {
       "ui": 6,
       "db": 1,
-      "latency_ms": 5.571842193603516,
+      "latency_ms": 5.931377410888672,
       "passed": true
     },
     "entry_player": {
       "ui": 2,
       "db": 2,
-      "latency_ms": 4.825115203857422,
+      "latency_ms": 4.113912582397461,
       "passed": true
     },
     "entry_album": {
       "ui": 3,
       "db": 3,
-      "latency_ms": 7.533788681030273,
+      "latency_ms": 4.970550537109375,
       "passed": true
     },
     "entry_artist": {
       "ui": 4,
       "db": 4,
-      "latency_ms": 7.4920654296875,
+      "latency_ms": 7.101774215698242,
       "passed": true
     },
     "entry_liked": {
       "ui": 5,
       "db": 5,
-      "latency_ms": 6.2885284423828125,
+      "latency_ms": 13.862133026123047,
       "passed": true
     },
     "duplicate_cancel": {
@@ -40,19 +40,19 @@
     "duplicate_confirm": {
       "ui": 6,
       "db": 6,
-      "latency_ms": 6.219387054443359,
+      "latency_ms": 7.822275161743164,
       "passed": true
     },
     "remove_track": {
       "ui": 5,
       "db": 5,
-      "latency_ms": 4.532814025878906,
+      "latency_ms": 3.2110214233398438,
       "passed": true
     },
     "inline_create_add": {
       "ui": 1,
       "db": 1,
-      "latency_ms": 116.8522834777832,
+      "latency_ms": 115.9982681274414,
       "passed": true
     }
   }

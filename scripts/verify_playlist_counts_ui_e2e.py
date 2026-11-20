@@ -498,12 +498,19 @@ async def main():
         """, req_id)
         print(f"[*] Lagu di LikedSongsPage: '{liked_track_title}'")
 
-        print("[*] Mengklik tombol ➕ di baris lagu disukai...")
+        print("[*] Mengklik tombol ➕ pada lagu baru di LikedSongsPage...")
         req_id += 1
         await cdp_eval(ws, """
             (() => {
-                const btn = document.querySelector('.liked-track-row .btn-add-to-playlist');
-                if (btn) btn.click();
+                const rows = document.querySelectorAll('.liked-track-row');
+                for (const row of rows) {
+                    const title = row.querySelector('.liked-track-title')?.textContent || '';
+                    if (!title.includes('Jakarta') && !title.includes('Dan...') && !title.includes('Melompat') && !title.includes('Kita')) {
+                        const btn = row.querySelector('.btn-add-to-playlist');
+                        if (btn) { btn.click(); return; }
+                    }
+                }
+                if (rows.length > 0) rows[0].querySelector('.btn-add-to-playlist')?.click();
             })()
         """, req_id)
 
@@ -512,6 +519,13 @@ async def main():
         t_before_select = time.time()
         req_id += 1
         await cdp_click(ws, f"#modal-playlist-item-{p_id}", req_id)
+
+        # Jika kebetulan duplikat, klik confirm
+        req_id += 1
+        is_dup_s6 = await cdp_eval(ws, "!!document.querySelector('#popup-duplicate-confirm')", req_id)
+        if is_dup_s6:
+            req_id += 1
+            await cdp_click(ws, "#btn-confirm-duplicate", req_id)
 
         t_after_update = None
         for _ in range(20):
