@@ -120,6 +120,15 @@ const api: MusicApi = {
   dbCreatePlaylistWithTrack: (name: string, description: string | undefined, track: Track): Promise<{ playlist: Playlist; playlistTrackId: number }> => {
     return invokeIpc<{ playlist: Playlist; playlistTrackId: number }>(IPC_CHANNELS.DB_CREATE_PLAYLIST_WITH_TRACK, name, description, track);
   },
+  backupExport: (includeHistory = false, targetPath?: string): Promise<{ success: boolean; canceled?: boolean; filePath?: string; data?: any }> => {
+    return invokeIpc<{ success: boolean; canceled?: boolean; filePath?: string; data?: any }>(IPC_CHANNELS.BACKUP_EXPORT, includeHistory, targetPath);
+  },
+  backupValidate: (rawJson: string): Promise<{ valid: boolean; error?: string; summary?: any; data?: any }> => {
+    return invokeIpc<{ valid: boolean; error?: string; summary?: any; data?: any }>(IPC_CHANNELS.BACKUP_VALIDATE, rawJson);
+  },
+  backupRestore: (backupData: any, mode: 'merge' | 'replace'): Promise<{ restoredPlaylists: number; restoredTracks: number }> => {
+    return invokeIpc<{ restoredPlaylists: number; restoredTracks: number }>(IPC_CHANNELS.BACKUP_RESTORE, backupData, mode);
+  },
   onLibraryChanged: (callback: (event: LibraryChangeEvent) => void): (() => void) => {
     const handler = (_e: unknown, event: LibraryChangeEvent) => callback(event);
     ipcRenderer.on(IPC_CHANNELS.LIBRARY_CHANGED, handler);

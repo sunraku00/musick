@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync('package.json', 'utf-8'));
 let commitHash = 'unknown';
 try {
   commitHash = execSync('git rev-parse --short HEAD').toString().trim();
-  const status = execSync('git status --porcelain').toString().trim();
+  const status = execSync('git status --porcelain -- src package.json').toString().trim();
   if (status.length > 0) {
     commitHash += '-dirty';
   }

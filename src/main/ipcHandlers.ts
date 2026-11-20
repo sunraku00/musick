@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import * as fs from 'fs';
 import { MusicSourceError, type MusicSourceErrorPayload } from '../shared/errors';
 import { IPC_CHANNELS, type AppInfo, type LibraryChangeEvent, type SavedPlayback } from '../shared/ipc';
 import type { MusicSource } from '../shared/source';
@@ -301,5 +302,47 @@ export function registerIpcHandlers(
     if (!dbService) return;
     dbService.deletePlaylist(playlistId);
     broadcastLibrary({ type: 'playlist_deleted', playlistId });
+  });
+
+  // Handler Cadangkan & Pulihkan (M2.3)
+  handleIpc(IPC_CHANNELS.BACKUP_EXPORT, async (includeHistory = false, targetPath?: string) => {
+    if (!dbService) throw new Error('Database tidak tersedia');
+    const backup = dbService.exportLibraryBackup(Boolean(includeHistory));
+
+    if (targetPath) {
+      fs.writeFileSync(targetPath, JSON.stringify(backup, null, 2), 'utf-8');
+      return { success: true, filePath: targetPath, data: backup };
+    }
+
+    const win = BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+    if (win) {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const defaultName = `musick-cadangan-${dateStr}.json`;
+      const saveRes = await dialog.showSaveDialog(win, {
+        title: 'Ekspor Cadangan Perpustakaan',
+        defaultPath: defaultName,
+        filters: [{ name: 'Berkas JSON (*.json)', extensions: ['json'] }],
+      });
+
+      if (saveRes.canceled || !saveRes.filePath) {
+        return { success: false, canceled: true };
+      }
+
+      fs.writeFileSync(saveRes.filePath, JSON.stringify(backup, null, 2), 'utf-8');
+      return { success: true, filePath: saveRes.filePath, data: backup };
+    }
+
+    return { success: true, data: backup };
+  });
+
+  handleIpc(IPC_CHANNELS.BACKUP_VALIDATE, async (rawJson: string) => {
+    return DatabaseService.validateBackupJson(rawJson);
+  });
+
+  handleIpc(IPC_CHANNELS.BACKUP_RESTORE, async (backupData: any, mode: 'merge' | 'replace') => {
+    if (!dbService) throw new Error('Database tidak tersedia');
+    const res = dbService.restoreLibraryBackup(backupData, mode || 'merge');
+    broadcastLibrary({ type: 'library_restored', summary: res });
+    return res;
   });
 }

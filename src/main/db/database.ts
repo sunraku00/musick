@@ -688,6 +688,296 @@ export class DatabaseService {
     this.db.prepare('DELETE FROM playlists WHERE id = ?').run(playlistId);
   }
 
+  // =========================================================================
+  // Fitur M2.3: Cadangkan & Pulihkan (Backup & Restore Library)
+  // =========================================================================
+
+  exportLibraryBackup(includeHistory = false): {
+    format_version: number;
+    exported_at: string;
+    playlists: { name: string; description: string; tracks: Track[] }[];
+    liked_tracks: Track[];
+    history?: Track[];
+    search_history?: string[];
+  } {
+    const playlistsSummary = this.getPlaylists();
+    const playlists = playlistsSummary.map((p) => {
+      const details = this.getPlaylist(p.id);
+      return {
+        name: p.name,
+        description: p.description || '',
+        tracks: details ? details.tracks : [],
+      };
+    });
+
+    const likedTracks = this.getLikedTracks();
+
+    const result: any = {
+      format_version: 1,
+      exported_at: new Date().toISOString(),
+      playlists,
+      liked_tracks: likedTracks,
+    };
+
+    if (includeHistory) {
+      result.history = this.getHistory(500);
+      result.search_history = this.getSearchHistory(50);
+    }
+
+    return result;
+  }
+
+  static validateBackupJson(rawJson: string): {
+    valid: boolean;
+    error?: string;
+    data?: any;
+    summary?: {
+      playlistCount: number;
+      likedTrackCount: number;
+      totalTrackCount: number;
+      hasHistory: boolean;
+      unavailableTrackCount: number;
+    };
+  } {
+    // 1. Batas ukuran berkas 1 MB (1.048.576 byte)
+    const byteLength = Buffer.byteLength(rawJson, 'utf-8');
+    if (byteLength > 1024 * 1024) {
+      return { valid: false, error: 'Ukuran berkas cadangan melebihi batas 1 MB' };
+    }
+
+    // 2. Parsing JSON
+    let parsed: any;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      return { valid: false, error: 'Berkas JSON rusak atau tidak valid' };
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { valid: false, error: 'Struktur objek cadangan tidak valid' };
+    }
+
+    // 3. Validasi versi format
+    if (parsed.format_version !== 1) {
+      return { valid: false, error: 'Versi format cadangan tidak didukung (harus versi 1)' };
+    }
+
+    // 4. Sanitasi karakter kontrol
+    const stripControl = (str?: string) => (str ? str.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '') : '');
+
+    let unavailableCount = 0;
+    let totalTracks = 0;
+
+    // 5. Validasi playlists
+    const playlists: { name: string; description: string; tracks: Track[] }[] = [];
+    if (Array.isArray(parsed.playlists)) {
+      for (const p of parsed.playlists) {
+        if (!p || typeof p !== 'object') continue;
+        const name = stripControl(p.name).trim().slice(0, 100);
+        if (!name) continue; // Lewati playlist tanpa nama
+        const description = stripControl(p.description).trim().slice(0, 300);
+
+        if (!Array.isArray(p.tracks)) {
+          p.tracks = [];
+        }
+
+        // Batas 2.000 entri per playlist
+        if (p.tracks.length > 2000) {
+          return { valid: false, error: `Playlist "${name}" melebihi batas maksimal 2.000 lagu` };
+        }
+
+        const validTracks: Track[] = [];
+        for (const t of p.tracks) {
+          if (!t || !t.id || !t.title) continue;
+          totalTracks += 1;
+          const isKnownSource = t.source === 'ytmusic' || t.source === 'mock';
+          if (!isKnownSource) {
+            unavailableCount += 1;
+          }
+          validTracks.push({
+            id: String(t.id),
+            source: String(t.source || 'unknown'),
+            sourceId: String(t.sourceId || t.id),
+            title: stripControl(String(t.title)),
+            artists: Array.isArray(t.artists)
+              ? t.artists.map((a: any) => ({ id: String(a?.id || ''), name: stripControl(String(a?.name || '')) }))
+              : [{ id: 'unknown', name: 'Artis' }],
+            album: t.album ? { id: String(t.album.id || ''), title: stripControl(String(t.album.title || '')) } : undefined,
+            durationSec: typeof t.durationSec === 'number' ? t.durationSec : 0,
+            coverUrl: t.coverUrl ? stripControl(String(t.coverUrl)) : undefined,
+            isAvailable: isKnownSource && t.isAvailable !== false,
+          });
+        }
+
+        playlists.push({ name, description, tracks: validTracks });
+      }
+    }
+
+    // 6. Validasi liked tracks
+    const likedTracks: Track[] = [];
+    if (Array.isArray(parsed.liked_tracks)) {
+      for (const t of parsed.liked_tracks) {
+        if (!t || !t.id || !t.title) continue;
+        totalTracks += 1;
+        const isKnownSource = t.source === 'ytmusic' || t.source === 'mock';
+        if (!isKnownSource) {
+          unavailableCount += 1;
+        }
+        likedTracks.push({
+          id: String(t.id),
+          source: String(t.source || 'unknown'),
+          sourceId: String(t.sourceId || t.id),
+          title: stripControl(String(t.title)),
+          artists: Array.isArray(t.artists)
+            ? t.artists.map((a: any) => ({ id: String(a?.id || ''), name: stripControl(String(a?.name || '')) }))
+            : [{ id: 'unknown', name: 'Artis' }],
+          album: t.album ? { id: String(t.album.id || ''), title: stripControl(String(t.album.title || '')) } : undefined,
+          durationSec: typeof t.durationSec === 'number' ? t.durationSec : 0,
+          coverUrl: t.coverUrl ? stripControl(String(t.coverUrl)) : undefined,
+          isAvailable: isKnownSource && t.isAvailable !== false,
+        });
+      }
+    }
+
+    const cleanedData = {
+      format_version: 1,
+      exported_at: parsed.exported_at || new Date().toISOString(),
+      playlists,
+      liked_tracks: likedTracks,
+      history: Array.isArray(parsed.history) ? parsed.history : undefined,
+      search_history: Array.isArray(parsed.search_history) ? parsed.search_history : undefined,
+    };
+
+    return {
+      valid: true,
+      data: cleanedData,
+      summary: {
+        playlistCount: playlists.length,
+        likedTrackCount: likedTracks.length,
+        totalTrackCount: totalTracks,
+        hasHistory: Boolean(parsed.history?.length || parsed.search_history?.length),
+        unavailableTrackCount: unavailableCount,
+      },
+    };
+  }
+
+  restoreLibraryBackup(
+    backupData: {
+      playlists: { name: string; description: string; tracks: Track[] }[];
+      liked_tracks: Track[];
+      history?: Track[];
+      search_history?: string[];
+    },
+    mode: 'merge' | 'replace' = 'merge'
+  ): { restoredPlaylists: number; restoredTracks: number } {
+    // 1. Cadangan otomatis musick.db sebelum memulihkan data
+    if (this.dbPath && fs.existsSync(this.dbPath)) {
+      const backupPath = `${this.dbPath}.pre-restore.bak`;
+      try {
+        fs.copyFileSync(this.dbPath, backupPath);
+      } catch (err) {
+        console.warn('[Database] Gagal membuat cadangan pre-restore.bak:', err);
+      }
+    }
+
+    let restoredPlaylists = 0;
+    let restoredTracks = 0;
+
+    this.db.exec('BEGIN TRANSACTION');
+    try {
+      if (mode === 'replace') {
+        this.db.exec('DELETE FROM playlist_tracks; DELETE FROM playlists; DELETE FROM liked_tracks;');
+      }
+
+      // Pulihkan Lagu Disukai
+      for (const track of backupData.liked_tracks || []) {
+        const trackDbId = this.upsertTrack(track);
+        this.db
+          .prepare("INSERT OR IGNORE INTO liked_tracks (track_id, liked_at) VALUES (?, datetime('now'))")
+          .run(trackDbId);
+        restoredTracks += 1;
+      }
+
+      // Pulihkan Playlist
+      for (const p of backupData.playlists || []) {
+        let plId: number;
+        if (mode === 'merge') {
+          const existing = this.db.prepare('SELECT id FROM playlists WHERE name = ?').get(p.name) as
+            | { id: number }
+            | undefined;
+          if (existing) {
+            plId = existing.id;
+          } else {
+            const info = this.db
+              .prepare(
+                "INSERT INTO playlists (name, description, created_at, updated_at) VALUES (?, ?, datetime('now'), datetime('now'))"
+              )
+              .run(p.name, p.description || '');
+            plId = Number(info.lastInsertRowid);
+            restoredPlaylists += 1;
+          }
+        } else {
+          const info = this.db
+            .prepare(
+              "INSERT INTO playlists (name, description, created_at, updated_at) VALUES (?, ?, datetime('now'), datetime('now'))"
+            )
+            .run(p.name, p.description || '');
+          plId = Number(info.lastInsertRowid);
+          restoredPlaylists += 1;
+        }
+
+        const maxPosRow = this.db
+          .prepare('SELECT MAX(position) as mp FROM playlist_tracks WHERE playlist_id = ?')
+          .get(plId) as { mp: number | null } | undefined;
+        let pos = (maxPosRow?.mp || 0) + 1;
+
+        for (const track of p.tracks || []) {
+          const trackDbId = this.upsertTrack(track);
+          // Cegah duplikat trek identik saat mode merge jika sudah ada di playlist
+          if (mode === 'merge') {
+            const alreadyInPlaylist = this.db
+              .prepare('SELECT id FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?')
+              .get(plId, trackDbId);
+            if (alreadyInPlaylist) continue;
+          }
+          this.db
+            .prepare(
+              "INSERT INTO playlist_tracks (playlist_id, track_id, position, added_at) VALUES (?, ?, ?, datetime('now'))"
+            )
+            .run(plId, trackDbId, pos++);
+          restoredTracks += 1;
+        }
+      }
+
+      // Pulihkan riwayat jika ada
+      if (backupData.history && Array.isArray(backupData.history)) {
+        for (const track of backupData.history) {
+          const trackDbId = this.upsertTrack(track);
+          this.db
+            .prepare("INSERT INTO history (track_id, played_at) VALUES (?, datetime('now'))")
+            .run(trackDbId);
+        }
+      }
+
+      if (backupData.search_history && Array.isArray(backupData.search_history)) {
+        for (const q of backupData.search_history) {
+          if (typeof q === 'string' && q.trim()) {
+            this.db
+              .prepare("INSERT OR REPLACE INTO search_history (query, searched_at) VALUES (?, datetime('now'))")
+              .run(q.trim());
+          }
+        }
+      }
+
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    return { restoredPlaylists, restoredTracks };
+  }
+
   close(): void {
     this.db.close();
   }

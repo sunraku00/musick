@@ -34,6 +34,9 @@ export const IPC_CHANNELS = {
   DB_REORDER_PLAYLIST_TRACKS: 'db:reorder-playlist-tracks',
   DB_REORDER_QUEUE: 'db:reorder-queue',
   DB_CREATE_PLAYLIST_WITH_TRACK: 'db:create-playlist-with-track',
+  BACKUP_EXPORT: 'backup:export',
+  BACKUP_VALIDATE: 'backup:validate',
+  BACKUP_RESTORE: 'backup:restore',
   LIBRARY_CHANGED: 'library:changed',
 } as const;
 
@@ -42,7 +45,8 @@ export type LibraryChangeEvent =
   | { type: 'playlist_created'; playlist: Playlist }
   | { type: 'playlist_renamed'; playlistId: number; name: string }
   | { type: 'playlist_deleted'; playlistId: number }
-  | { type: 'playlist_tracks_changed'; playlistId: number; trackCount?: number };
+  | { type: 'playlist_tracks_changed'; playlistId: number; trackCount?: number }
+  | { type: 'library_restored'; summary: any };
 
 export interface PowerBlockerStatus {
   readonly active: boolean;
@@ -102,6 +106,9 @@ export interface MusicApi {
   dbReorderPlaylistTracks(playlistId: number, trackIdsInOrder: number[]): Promise<void>;
   dbReorderQueue(fromIndex: number, toIndex: number): Promise<void>;
   dbCreatePlaylistWithTrack(name: string, description: string | undefined, track: Track): Promise<{ playlist: Playlist; playlistTrackId: number }>;
+  backupExport(includeHistory?: boolean, targetPath?: string): Promise<{ success: boolean; canceled?: boolean; filePath?: string; data?: any }>;
+  backupValidate(rawJson: string): Promise<{ valid: boolean; error?: string; summary?: any; data?: any }>;
+  backupRestore(backupData: any, mode: 'merge' | 'replace'): Promise<{ restoredPlaylists: number; restoredTracks: number }>;
   onLibraryChanged(callback: (event: LibraryChangeEvent) => void): () => void;
   onSuspend(callback: () => void): () => void;
   onResume(callback: () => void): () => void;

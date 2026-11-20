@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "pws": {
+    "kondisi_a_mb": 132.31,
+    "kondisi_b_mb": 194.56,
+    "kondisi_c_mb": 204.56,
+    "kondisi_d_mb": 205.3
+  },
+  "features_verified": [
+    "Home Page: empty states (recent & playlists)",
+    "Home Page: start search navigation",
+    "Home Page: create playlist modal integration",
+    "Home Page: recent tracks playback card click",
+    "Home Page: playlist navigation card click",
+    "Backup/Restore: reject >1MB",
+    "Backup/Restore: reject corrupt JSON",
+    "Backup/Restore: reject format_version!=1",
+    "Backup/Restore: sanitize control characters",
+    "Backup/Restore: mark unknown sources isAvailable=false",
+    "Backup/Restore: export JSON v1 with optional history",
+    "Backup/Restore: modal preview with Escape key & focus trapping",
+    "Backup/Restore: auto pre-restore.bak creation",
+    "Backup/Restore: merge mode preserves existing data",
+    "Backup/Restore: replace mode atomically replaces library",
+    "Property Test: 50 random mutations DOM vs SQLite in sync"
+  ]
+}

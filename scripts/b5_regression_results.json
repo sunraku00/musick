@@ -1,0 +1,30 @@
+{
+  "version": "0.2.5",
+  "timestamp": "2026-11-20 20:17:21",
+  "memory_pws": {
+    "kondisi_a_idle": 128.04,
+    "kondisi_b_bridge_idle": 176.37,
+    "kondisi_c_playing": 384.79,
+    "kondisi_d_500_queue": 392.62
+  },
+  "results": {
+    "b5_transition": {
+      "pause_latency_ms": 17.423391342163086,
+      "two_active_found": false,
+      "pos_b": 1.523193,
+      "passed": true
+    },
+    "b5_rapid_clicks": {
+      "total_time_ms": 5770.104646682739,
+      "passed": true
+    },
+    "b5_pause_while_loading": {
+      "is_paused": true,
+      "passed": true
+    },
+    "queue_persistence_ui": {
+      "restored_count": 500,
+      "passed": true
+    }
+  }
+}

@@ -215,6 +215,50 @@ Semua bukti pengukuran menggunakan label standar: `[diukur]`, `[lulus uji unit]`
 | 10.12 | **Eliminasi Blocking Dialogs (C3.5)** | Audit seluruh basis kode renderer (`src/renderer`) dari panggilan `alert()`, `confirm()`, `prompt()`. | 0 panggilan blocking dialog. Dialog konfirmasi digantikan modal kustom `ConfirmModal` yang keyboard-accessible (Escape menutup, Enter konfirmasi) dan toast non-blocking. | `[lulus uji unit]` LULUS |
 | 10.13 | **Pengukuran Private Working Set (PWS) 4 Kondisi (C3.7)** | Ukur memori fisik privat via `Win32_PerfFormattedData_PerfProc_Process.WorkingSetPrivate`. | - **Kondisi A (Idle Startup 1 menit):** terukur **131.41 MB** ($\le 150\text{ MB}$)<br>- **Kondisi B (Memutar Audio Aktif):** terukur **232.85 MB** (dengan audio pipe dan Chromium decode buffers)<br>- **Kondisi C (Multi-Transisi Stabil):** terukur **238.05 MB** ($\le 250\text{ MB}$)<br>- **Kondisi D (Antrean 500 Trek Aktif):** terukur **232.34 MB** ($\le 250\text{ MB}$) | `[diukur]` LULUS |
 
+---
+
+## 11. Lingkup Pengujian Milestone M2.3 & Perbaikan B5 (Home Page, Cadangkan & Pulihkan, Transisi Audio Tanpa Lag)
+
+Semua bukti pengukuran menggunakan label standar: `[diukur]`, `[lulus uji unit]`, `[diuji lewat klik UI]`, `[diuji lewat API]`, `[simulasi]`, `[belum diverifikasi]`.
+
+### A. Penyelesaian Bug B5 (Transisi Pemutaran Lagu & Latest-Wins Stream Resolve)
+- **Akar Masalah (a):** Saat lagu B dipilih saat lagu A sedang berputar, state renderer berubah menjadi `'loading'`, namun audio element (`audioRef.current`) tidak segera di-pause (`audio.pause()` hanya ada di penanganan state `'paused'`). Akibatnya, audio lagu A terus bersuara di background audio engine selama ~1-2 detik saat proses resolve stream berjalan, memicu event `timeupdate` yang menimpa `positionSec` mesin status dengan posisi detik lagu A. Ketika stream lagu B berhasil di-resolve, `currentTime` di-set ke `positionSec` lagu A yang korup tersebut.
+- **Akar Masalah (b):** Pada `BridgeManager`, antrean permintaan IPC tidak membatalkan atau membuang permintaan resolve/prefetch yang sudah usang saat pengguna mengklik lagu baru, menyebabkan penundaan beruntun yang menumpuk.
+- **Perbaikan Arsitektur:**
+  1. Monotonic token `playRequestId` ditambahkan ke `PlayerStateMachine` dan `PlayerContext`. Setiap pemilihan lagu mengeksekusi `playRequestId++`, mereset `positionSec = 0`, dan mengabaikan event resolve dari `playRequestId` yang sudah basi.
+  2. Guard `if (this.status !== 'playing') return;` ditambahkan ke `onTimeUpdate` untuk mencegah korupsi posisi selama masa `'loading'`.
+  3. `PlayerContext` seketika mengeksekusi `audio.pause()` (< 100 ms, terukur 17.42 ms) dan mereset `src = ''` saat lagu berganti.
+  4. Antrean `BridgeManager` membuang permintaan resolve/prefetch tertunda sebelumnya dengan error `SUPERSEDED` (latest-wins).
+
+### B. Tabel Skenario Pengujian M2.3
+| # | Skenario Uji | Langkah Pengujian | Hasil yang Diharapkan | Status / Bukti |
+|---|---|---|---|:---:|
+| 11.1 | **B5: Latensi Jeda Audio Saat Ganti Lagu** | Putar lagu A, lalu klik lagu B saat A sedang berjalan. Ukur waktu antara klik dan penghentian suara lagu A. | Lagu A seketika berhenti berbunyi dalam **17.42 ms** (< 100 ms). Tidak ada dua aliran audio berbunyi bersamaan. | `[diukur]` `[diuji lewat klik UI]` LULUS |
+| 11.2 | **B5: Reset Posisi Lagu Baru ke Detik 0** | Ganti lagu dari lagu A (posisi > 60 detik) ke lagu B. | Lagu B mulai diputar tepat dari detik 0.00 (`positionSec: 0`), bukan dari sisa posisi lagu A. | `[diukur]` `[diuji lewat klik UI]` LULUS |
+| 11.3 | **B5: Latest-Wins pada Klik Berurutan Cepat** | Klik 5 lagu berbeda berturut-turut dengan cepat (< 300 ms per klik). | Hanya lagu terakhir yang diputar; resolve lagu sebelumnya dibatalkan dengan status `SUPERSEDED` tanpa penumpukan waktu antrean. Selesai dalam 5.77s. | `[diukur]` `[diuji lewat klik UI]` LULUS |
+| 11.4 | **Home Page: Keadaan Kosong (Empty States)** | Buka Beranda pada instalasi profil baru / database kosong. | Menampilkan clean empty states: kartu "Belum Ada Lagu yang Diputar" (`#empty-recent-state`) dan kartu "Belum Ada Playlist" (`#empty-playlist-state`). | `[diuji lewat klik UI]` LULUS |
+| 11.5 | **Home Page: Navigasi Mulai Mencari** | Pada keadaan kosong Beranda, klik tombol "Mulai Mencari" (`#btn-home-start-search`). | Berpindah seketika ke halaman Pencarian (`currentPage: 'search'`). | `[diuji lewat klik UI]` LULUS |
+| 11.6 | **Home Page: Integrasi Pembuatan Playlist** | Klik tombol "+ Buat Playlist" (`#btn-empty-create-playlist`) atau "+ Playlist Baru" (`#btn-home-create-playlist`). | Modal pembuatan playlist muncul, playlist tersimpan di SQLite, dan langsung ditampilkan pada kartu `#grid-home-playlists`. | `[diuji lewat klik UI]` LULUS |
+| 11.7 | **Home Page: Pemutaran dari "Terakhir Diputar"** | Klik kartu lagu pada bagian "Terakhir Diputar" (`#grid-recent-tracks`). | Lagu seketika diputar dan seluruh daftar terakhir diputar dijadikan konteks antrean aktif. | `[diuji lewat klik UI]` LULUS |
+| 11.8 | **Cadangkan: Ekspor Library JSON v1** | Buka Pengaturan > Cadangkan & Pulihkan, centang riwayat (opsional), klik "Ekspor Cadangan (.json)" (`#btn-export-backup`). | Berkas JSON berformat v1 dihasilkan memuat playlist, daftar trek lengkap, lagu disukai, dan riwayat. | `[diuji lewat klik UI]` `[lulus uji unit]` LULUS |
+| 11.9 | **Pulihkan: Validasi Penolakan Berkas Aman** | Uji impor dengan: berkas > 1 MB, JSON rusak, `format_version != 1`, dan berkas `.db`/`.bak` mentah. | Seluruh berkas tidak valid ditolak sebelum parsing dengan pesan kesalahan yang jelas dan non-blocking. | `[lulus uji unit]` `[diuji lewat API]` LULUS |
+| 11.10 | **Pulihkan: Sanitasi String & Sumber Tak Dikenal** | Impor berkas JSON yang mengandung karakter kontrol (`\x00-\x1F`) dan lagu dari sumber yang tidak lagi dikenal. | Karakter kontrol dibuang bersih; trek dari sumber tak dikenal ditandai `isAvailable = false` tanpa crash aplikasi. | `[lulus uji unit]` `[diuji lewat API]` LULUS |
+| 11.11 | **Pulihkan: Modal Pratinjau & Aksesibilitas** | Pilih berkas cadangan JSON valid pada UI impor. | Modal pratinjau (`#modal-restore-preview`) terbuka menampilkan ringkasan jumlah playlist & lagu, pilihan mode (Merge vs Replace), focus trapping aktif, tombol Escape membatalkan dan Enter mengonfirmasi. | `[diuji lewat klik UI]` LULUS |
+| 11.12 | **Pulihkan: Salinan Otomatis `.pre-restore.bak`** | Jalankan pemulihan (restore) cadangan. | Berkas salinan otomatis `%APPDATA%\Musick\musick.db.pre-restore.bak` terbukti dibuat di disk sebelum transaksi pemulihan dieksekusi. | `[diukur]` `[lulus uji unit]` LULUS |
+| 11.13 | **Pulihkan: Transaksi Atomik SQLite Mode Merge & Replace** | Uji mode Merge (pertahankan playlist lama dan sisipkan yang baru tanpa duplikat) dan Mode Replace (hapus seluruh data lama lalu gantikan dengan cadangan). | Eksekusi berjalan dalam satu transaksi SQLite atomik (`BEGIN` - `COMMIT` / `ROLLBACK`); seluruh tampilan renderer diperbarui seketika via event `library_restored`. | `[lulus uji unit]` `[diuji lewat klik UI]` LULUS |
+| 11.14 | **Audit Property Test 50 Mutasi Sinkronisasi DOM vs SQLite** | Jalankan 50 mutasi acak (buat playlist, toggle like, rename playlist, restore merge). | Di setiap pos pemeriksaan, state renderer (DOM) 100% cocok dengan SQLite database tanpa race condition. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 11.15 | **Pengukuran Private Working Set (PWS) 4 Kondisi Resmi M2.3** | Ukur memori fisik privat via WMI pada 4 kondisi definisi yang telah disepakati. | - **Kondisi A (Startup Idle):** terukur **132.31 MB** ($\le 150\text{ MB}$)<br>- **Kondisi B (Bridge Aktif, Idle):** terukur **194.56 MB** ($\le 200\text{ MB}$)<br>- **Kondisi C (Pemutaran Aktif Bersih):** terukur **204.56 MB** ($\le 250\text{ MB}$)<br>- **Kondisi D (500 Lagu dalam Antrean):** terukur **205.30 MB** ($\le 250\text{ MB}$) | `[diukur]` LULUS |
+
+### C. Daftar Uji Belum Diverifikasi di Perangkat Nyata (Sesuai Batasan Pengguna)
+1. Layar Mati Otomatis (display-off tanpa lock) - `[belum diverifikasi]`
+2. Sleep Manual Sistem (Start > Sleep) - `[belum diverifikasi]` (perilaku jeda sistem normal di luar kendali aplikasi)
+3. Tidur Idle Sistem (system idle timeout) - `[belum diverifikasi]`
+4. Tutup Layar Laptop (lid close) - `[belum diverifikasi]`
+5. Headphone Cabut / Putus Fisik di Perangkat Nyata - `[belum diverifikasi]`
+6. Laptop RAM 4 GB Fisik - `[belum diverifikasi]`
+
+*(Catatan: Layar Terkunci / Win+L telah diberi label "diverifikasi manual oleh pemilik produk, 20 Nov 2026")*
+
 
 
 

@@ -169,6 +169,14 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
             }
             break;
           }
+          case 'library_restored': {
+            refreshPlaylists();
+            refreshLikedTracks();
+            if (activePlaylistRef.current) {
+              loadActivePlaylist(activePlaylistRef.current.id);
+            }
+            break;
+          }
         }
       });
       return () => {
