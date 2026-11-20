@@ -546,12 +546,19 @@ export class DatabaseService {
     };
   }
 
-  removeTrackFromPlaylist(playlistTrackId: number): void {
+  getPlaylistTrackCount(playlistId: number): number {
+    const row = this.db.prepare('SELECT COUNT(*) as c FROM playlist_tracks WHERE playlist_id = ?').get(playlistId) as { c: number } | undefined;
+    return Number(row?.c || 0);
+  }
+
+  removeTrackFromPlaylist(playlistTrackId: number): number {
     const row = this.db.prepare('SELECT playlist_id FROM playlist_tracks WHERE id = ?').get(playlistTrackId) as { playlist_id: number } | undefined;
+    const plId = row?.playlist_id || 0;
     this.db.prepare('DELETE FROM playlist_tracks WHERE id = ?').run(playlistTrackId);
-    if (row?.playlist_id) {
-      this.db.prepare("UPDATE playlists SET updated_at = datetime('now') WHERE id = ?").run(row.playlist_id);
+    if (plId > 0) {
+      this.db.prepare("UPDATE playlists SET updated_at = datetime('now') WHERE id = ?").run(plId);
     }
+    return plId;
   }
 
   renamePlaylist(playlistId: number, name: string): void {

@@ -259,14 +259,16 @@ export function registerIpcHandlers(
   handleIpc(IPC_CHANNELS.DB_ADD_TRACK_TO_PLAYLIST, async (playlistId: number, track: Track) => {
     if (!dbService) throw new Error('Database tidak tersedia');
     const result = dbService.addTrackToPlaylist(playlistId, track);
-    broadcastLibrary({ type: 'playlist_tracks_changed', playlistId });
+    const count = dbService.getPlaylistTrackCount(playlistId);
+    broadcastLibrary({ type: 'playlist_tracks_changed', playlistId, trackCount: count });
     return result;
   });
 
   handleIpc(IPC_CHANNELS.DB_REMOVE_TRACK_FROM_PLAYLIST, async (playlistTrackId: number, playlistId?: number) => {
     if (!dbService) return;
-    dbService.removeTrackFromPlaylist(playlistTrackId);
-    broadcastLibrary({ type: 'playlist_tracks_changed', playlistId: playlistId || 0 });
+    const resolvedPlId = dbService.removeTrackFromPlaylist(playlistTrackId) || playlistId || 0;
+    const count = resolvedPlId > 0 ? dbService.getPlaylistTrackCount(resolvedPlId) : 0;
+    broadcastLibrary({ type: 'playlist_tracks_changed', playlistId: resolvedPlId, trackCount: count });
   });
 
   handleIpc(IPC_CHANNELS.DB_REORDER_PLAYLIST_TRACKS, async (playlistId: number, trackIdsInOrder: number[]) => {

@@ -3,14 +3,16 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { usePlayer } from '../contexts/PlayerContext';
 import type { Album, Track } from '../../shared/types';
 import { VirtualizedTrackList } from '../components/VirtualizedTrackList';
+import { AddToPlaylistModal } from '../components/PlaylistModal';
 
 export const AlbumPage: React.FC = () => {
   const { selectedAlbumId, navigateToArtist, navigateTo } = useNavigation();
-  const { setQueue, state: playerState } = usePlayer();
+  const { setQueue, state: playerState, showToast } = usePlayer();
 
   const [album, setAlbum] = useState<Album | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [modalTrack, setModalTrack] = useState<Track | null>(null);
 
   useEffect(() => {
     if (!selectedAlbumId) {
@@ -175,10 +177,22 @@ export const AlbumPage: React.FC = () => {
             tracks={album.tracks}
             currentTrackId={playerState.currentTrack?.id}
             onTrackClick={handleTrackClick}
+            onAddToPlaylist={(t) => setModalTrack(t)}
             itemHeight={52}
             viewportHeight={Math.min(500, album.tracks.length * 52 + 10)}
           />
         </section>
+      )}
+
+      {modalTrack && (
+        <AddToPlaylistModal
+          track={modalTrack}
+          isOpen={true}
+          onClose={() => setModalTrack(null)}
+          onSuccess={(pName, isDup) => {
+            showToast(isDup ? `Lagu ditambahkan ke ${pName} (duplikat)` : `Lagu ditambahkan ke ${pName}`);
+          }}
+        />
       )}
     </div>
   );

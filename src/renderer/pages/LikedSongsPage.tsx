@@ -127,6 +127,7 @@ export const LikedSongsPage: React.FC = () => {
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                 <button
+                  className="btn-add-to-playlist"
                   title="Tambah ke Playlist"
                   onClick={(e) => {
                     e.stopPropagation();

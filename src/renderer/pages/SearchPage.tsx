@@ -126,6 +126,7 @@ const TrackRowItem = React.memo<TrackRowItemProps>(({ track, idx, isCurrent, isL
         </button>
 
         <button
+          className="btn-add-to-playlist"
           title="Tambah ke Playlist"
           onClick={(e) => {
             e.stopPropagation();
@@ -154,7 +155,7 @@ const TrackRowItem = React.memo<TrackRowItemProps>(({ track, idx, isCurrent, isL
 
 export const SearchPage: React.FC = () => {
   const { searchQuery, setSearchQuery, navigateToArtist, navigateToAlbum } = useNavigation();
-  const { setQueue, state: playerState } = usePlayer();
+  const { setQueue, state: playerState, showToast } = usePlayer();
   const { isLiked, toggleLike } = useLibrary();
 
   const [inputVal, setInputVal] = useState<string>(searchQuery);
@@ -636,7 +637,7 @@ export const SearchPage: React.FC = () => {
           isOpen={true}
           onClose={() => setModalTrack(null)}
           onSuccess={(pName, isDup) => {
-            alert(isDup ? `Lagu ditambahkan ke ${pName} (duplikat)` : `Lagu ditambahkan ke ${pName}`);
+            showToast(isDup ? `Lagu ditambahkan ke ${pName} (duplikat)` : `Lagu ditambahkan ke ${pName}`);
           }}
         />
       )}

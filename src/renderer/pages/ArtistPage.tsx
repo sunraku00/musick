@@ -4,15 +4,17 @@ import { usePlayer } from '../contexts/PlayerContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import type { Artist, Track } from '../../shared/types';
 import { ID_STRINGS } from '../../shared/i18n/id';
+import { AddToPlaylistModal } from '../components/PlaylistModal';
 
 export const ArtistPage: React.FC = () => {
   const { selectedArtistId, navigateToAlbum, navigateTo } = useNavigation();
-  const { setQueue, state: playerState } = usePlayer();
+  const { setQueue, state: playerState, showToast } = usePlayer();
   const { isLiked, toggleLike } = useLibrary();
 
   const [artist, setArtist] = useState<Artist | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [modalTrack, setModalTrack] = useState<Track | null>(null);
 
   useEffect(() => {
     if (!selectedArtistId) {
@@ -204,6 +206,26 @@ export const ArtistPage: React.FC = () => {
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <button
+                      className="btn-add-to-playlist"
+                      title="Tambah ke Playlist"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setModalTrack(track as Track);
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        fontSize: '14px',
+                        color: '#888888',
+                        cursor: 'pointer',
+                        padding: '4px',
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+                      onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
+                    >
+                      ➕
+                    </button>
+                    <button
                       className="btn-track-like"
                       title={isLiked(track.id) ? 'Hapus dari Lagu Disukai' : 'Sukai lagu ini'}
                       onClick={(e) => {
@@ -277,6 +299,17 @@ export const ArtistPage: React.FC = () => {
             ))}
           </div>
         </section>
+      )}
+
+      {modalTrack && (
+        <AddToPlaylistModal
+          track={modalTrack}
+          isOpen={true}
+          onClose={() => setModalTrack(null)}
+          onSuccess={(pName, isDup) => {
+            showToast(isDup ? `Lagu ditambahkan ke ${pName} (duplikat)` : `Lagu ditambahkan ke ${pName}`);
+          }}
+        />
       )}
     </div>
   );

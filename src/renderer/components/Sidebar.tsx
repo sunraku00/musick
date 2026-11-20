@@ -48,7 +48,7 @@ export const Sidebar: React.FC = () => {
           <h1 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0, color: '#ffffff' }}>
             {ID_STRINGS.app.title}
           </h1>
-          <span style={{ fontSize: '11px', color: '#b3b3b3' }}>v0.2.2</span>
+          <span style={{ fontSize: '11px', color: '#b3b3b3' }}>v0.2.3</span>
         </div>
       </div>
 
@@ -172,7 +172,14 @@ export const Sidebar: React.FC = () => {
                   }}
                 >
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>📁 {p.name}</span>
-                  <span style={{ fontSize: '11px', color: '#666666', marginLeft: '6px' }}>{p.trackCount}</span>
+                  <span
+                    id={`playlist-count-${p.id}`}
+                    className="playlist-track-count"
+                    data-track-count={p.trackCount}
+                    style={{ fontSize: '11px', color: '#666666', marginLeft: '6px' }}
+                  >
+                    {p.trackCount}
+                  </span>
                 </button>
               );
             })

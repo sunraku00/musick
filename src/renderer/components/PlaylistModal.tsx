@@ -194,20 +194,55 @@ interface AddToPlaylistModalProps {
 }
 
 export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, isOpen, onClose, onSuccess }) => {
-  const { playlists, addTrackToPlaylist, createPlaylist } = useLibrary();
+  const { playlists, addTrackToPlaylist, createPlaylist, isLoading } = useLibrary();
   const [isCreating, setIsCreating] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
+  const [duplicateTarget, setDuplicateTarget] = useState<Playlist | null>(null);
 
   if (!isOpen || !track) return null;
 
   const handleSelect = async (p: Playlist) => {
     try {
+      if (window.musicApi?.dbGetPlaylist) {
+        const details = await window.musicApi.dbGetPlaylist(p.id);
+        const normId = track.id.replace(/^ytmusic:/, '');
+        const isAlreadyIn = details?.tracks?.some((t) => {
+          const tNorm = t.id.replace(/^ytmusic:/, '');
+          const tSrc = (t.sourceId || '').replace(/^ytmusic:/, '');
+          const trackSrc = (track.sourceId || '').replace(/^ytmusic:/, '');
+          return tNorm === normId || (trackSrc && tSrc === trackSrc);
+        });
+
+        if (isAlreadyIn) {
+          setDuplicateTarget(p);
+          return;
+        }
+      }
+
       const res = await addTrackToPlaylist(p.id, track);
       onSuccess(p.name, res.isDuplicate);
       onClose();
     } catch (err) {
       console.error('Gagal menambahkan lagu ke playlist:', err);
     }
+  };
+
+  const handleConfirmDuplicate = async () => {
+    if (!duplicateTarget) return;
+    const target = duplicateTarget;
+    setDuplicateTarget(null);
+    try {
+      const res = await addTrackToPlaylist(target.id, track);
+      onSuccess(target.name, true);
+      onClose();
+    } catch (err) {
+      console.error('Gagal menambahkan lagu duplikat:', err);
+    }
+  };
+
+  const handleCancelDuplicate = () => {
+    setDuplicateTarget(null);
+    onClose();
   };
 
   const handleCreateAndAdd = async (e: React.FormEvent) => {
@@ -255,16 +290,57 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
-          Tambahkan ke Playlist
-        </h3>
-        <p style={{ margin: '0 0 16px 0', fontSize: '12px', color: '#888888', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          "{track.title}"
-        </p>
-
-        {isCreating ? (
+        {duplicateTarget ? (
+          <div id="popup-duplicate-confirm">
+            <h3 style={{ margin: '0 0 12px 0', fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
+              Lagu Sudah Ada
+            </h3>
+            <p style={{ margin: '0 0 20px 0', fontSize: '13px', color: '#cccccc', lineHeight: 1.5 }}>
+              Lagu ini sudah ada di playlist <strong>"{duplicateTarget.name}"</strong>. Tambahkan lagi?
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button
+                id="btn-cancel-duplicate"
+                type="button"
+                onClick={handleCancelDuplicate}
+                style={{
+                  padding: '8px 16px',
+                  backgroundColor: 'transparent',
+                  border: '1px solid #444444',
+                  color: '#cccccc',
+                  borderRadius: '6px',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                }}
+              >
+                Batal
+              </button>
+              <button
+                id="btn-confirm-duplicate"
+                type="button"
+                onClick={handleConfirmDuplicate}
+                style={{
+                  padding: '8px 16px',
+                  backgroundColor: '#1db954',
+                  color: '#000000',
+                  fontWeight: 600,
+                  border: 'none',
+                  borderRadius: '6px',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                }}
+              >
+                Tambahkan lagi
+              </button>
+            </div>
+          </div>
+        ) : isCreating ? (
           <form onSubmit={handleCreateAndAdd} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
+              Buat Playlist & Tambahkan Lagu
+            </h3>
             <input
+              id="input-modal-new-playlist-name"
               type="text"
               maxLength={100}
               placeholder="Nama playlist baru..."
@@ -291,6 +367,7 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
                 Batal
               </button>
               <button
+                id="btn-modal-submit-create-playlist"
                 type="submit"
                 disabled={!newPlaylistName.trim()}
                 style={{ padding: '6px 14px', backgroundColor: '#1db954', border: 'none', color: '#000', fontWeight: 600, borderRadius: '4px', fontSize: '12px', cursor: 'pointer' }}
@@ -301,7 +378,15 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
           </form>
         ) : (
           <div>
+            <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
+              Tambahkan ke Playlist
+            </h3>
+            <p style={{ margin: '0 0 16px 0', fontSize: '12px', color: '#888888', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              "{track.title}"
+            </p>
+
             <button
+              id="btn-modal-create-playlist"
               onClick={() => setIsCreating(true)}
               style={{
                 width: '100%',
@@ -333,6 +418,7 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
                 playlists.map((p) => (
                   <button
                     key={p.id}
+                    id={`modal-playlist-item-${p.id}`}
                     onClick={() => handleSelect(p)}
                     style={{
                       padding: '10px 12px',
@@ -351,29 +437,31 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
                     onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                   >
                     <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-                    <span style={{ fontSize: '11px', color: '#777777' }}>{p.trackCount} lagu</span>
+                    <span id={`modal-playlist-count-${p.id}`} data-track-count={p.trackCount} style={{ fontSize: '11px', color: '#777777' }}>
+                      {p.trackCount} lagu
+                    </span>
                   </button>
                 ))
               )}
             </div>
+
+            <div style={{ marginTop: '16px', textAlign: 'right' }}>
+              <button
+                onClick={onClose}
+                style={{
+                  padding: '6px 14px',
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  color: '#888888',
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                Tutup
+              </button>
+            </div>
           </div>
         )}
-
-        <div style={{ marginTop: '16px', textAlign: 'right' }}>
-          <button
-            onClick={onClose}
-            style={{
-              padding: '6px 14px',
-              backgroundColor: 'transparent',
-              border: 'none',
-              color: '#888888',
-              fontSize: '12px',
-              cursor: 'pointer',
-            }}
-          >
-            Tutup
-          </button>
-        </div>
       </div>
     </div>
   );

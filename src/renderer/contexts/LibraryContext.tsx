@@ -151,7 +151,16 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
             break;
           }
           case 'playlist_tracks_changed': {
-            refreshPlaylists();
+            if (typeof event.trackCount === 'number') {
+              setPlaylists((prev) =>
+                prev.map((p) => (p.id === event.playlistId ? { ...p, trackCount: event.trackCount! } : p))
+              );
+              setActivePlaylist((prev) =>
+                prev && prev.id === event.playlistId ? { ...prev, trackCount: event.trackCount! } : prev
+              );
+            } else {
+              refreshPlaylists();
+            }
             if (activePlaylistRef.current && activePlaylistRef.current.id === event.playlistId) {
               loadActivePlaylist(event.playlistId);
             }
@@ -283,40 +292,35 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (playlistId: number, track: Track) => {
       if (!window.musicApi) throw new Error('musicApi tidak tersedia');
 
-      const res = await window.musicApi.dbAddTrackToPlaylist(playlistId, track);
-
-      // Perbarui trackCount pada playlist di daftar sidebar
+      // 1. Optimistic update seketika (< 1 ms)
       setPlaylists((prev) =>
         prev.map((p) => (p.id === playlistId ? { ...p, trackCount: p.trackCount + 1 } : p))
       );
+      setActivePlaylist((prev) =>
+        prev && prev.id === playlistId ? { ...prev, trackCount: prev.trackCount + 1 } : prev
+      );
 
-      // Jika playlist yang sedang dibuka adalah playlist target, tambahkan ke activePlaylist
-      setActivePlaylist((prev) => {
-        if (!prev || prev.id !== playlistId) return prev;
-        const newItem: PlaylistTrackItem = {
-          ...track,
-          playlistTrackId: res.playlistTrackId,
-          position: (prev.tracks.length || 0) + 1,
-          addedAt: new Date().toISOString(),
-        };
-        return {
-          ...prev,
-          trackCount: prev.trackCount + 1,
-          tracks: [...prev.tracks, newItem],
-        };
-      });
-
-      return res;
+      try {
+        const res = await window.musicApi.dbAddTrackToPlaylist(playlistId, track);
+        if (activePlaylistRef.current && activePlaylistRef.current.id === playlistId) {
+          await loadActivePlaylist(playlistId);
+        }
+        return res;
+      } catch (err) {
+        await refreshPlaylists();
+        throw err;
+      }
     },
-    []
+    [loadActivePlaylist, refreshPlaylists]
   );
 
   const removeTrackFromPlaylist = useCallback(
     async (playlistId: number, playlistTrackId: number): Promise<void> => {
       if (!window.musicApi) return;
       const prevActive = activePlaylistRef.current;
+      const prevPlaylists = playlistsRef.current;
 
-      // Optimistik: hapus dari activePlaylist dan kurangi trackCount di daftar playlists
+      // 1. Optimistik: hapus dari activePlaylist dan kurangi trackCount di daftar playlists
       setActivePlaylist((prev) => {
         if (!prev || prev.id !== playlistId) return prev;
         const updatedTracks = prev.tracks
@@ -334,14 +338,14 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
       );
 
       try {
-        await window.musicApi.dbRemoveTrackFromPlaylist(playlistTrackId);
+        await window.musicApi.dbRemoveTrackFromPlaylist(playlistTrackId, playlistId);
       } catch (err) {
         setActivePlaylist(prevActive);
-        await refreshPlaylists();
+        setPlaylists(prevPlaylists);
         throw err;
       }
     },
-    [refreshPlaylists]
+    []
   );
 
   const reorderPlaylistTracks = useCallback(

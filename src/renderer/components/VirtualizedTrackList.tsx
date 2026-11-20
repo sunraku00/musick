@@ -6,6 +6,7 @@ interface VirtualizedTrackListProps {
   tracks: readonly Track[];
   currentTrackId?: string | null;
   onTrackClick: (track: Track, index: number) => void;
+  onAddToPlaylist?: (track: Track) => void;
   itemHeight?: number;
   viewportHeight?: number;
 }
@@ -14,6 +15,7 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
   tracks,
   currentTrackId,
   onTrackClick,
+  onAddToPlaylist,
   itemHeight = 56,
   viewportHeight = 400,
 }) => {
@@ -153,6 +155,28 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                {onAddToPlaylist && (
+                  <button
+                    className="btn-add-to-playlist"
+                    title="Tambah ke Playlist"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAddToPlaylist(track);
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      fontSize: '14px',
+                      color: '#888888',
+                      cursor: 'pointer',
+                      padding: '4px',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+                    onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
+                  >
+                    ➕
+                  </button>
+                )}
                 <button
                   className="btn-track-like"
                   title={isLiked(track.id) ? 'Hapus dari Lagu Disukai' : 'Suka lagu ini'}

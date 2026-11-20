@@ -159,6 +159,7 @@ export const PlayerBar: React.FC = () => {
 
             <button
               id="btn-add-to-playlist"
+              className="btn-add-to-playlist"
               title="Tambah ke Playlist"
               onClick={() => setIsPlaylistModalOpen(true)}
               style={{

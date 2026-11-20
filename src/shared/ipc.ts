@@ -40,7 +40,7 @@ export type LibraryChangeEvent =
   | { type: 'playlist_created'; playlist: Playlist }
   | { type: 'playlist_renamed'; playlistId: number; name: string }
   | { type: 'playlist_deleted'; playlistId: number }
-  | { type: 'playlist_tracks_changed'; playlistId: number };
+  | { type: 'playlist_tracks_changed'; playlistId: number; trackCount?: number };
 
 export interface PowerBlockerStatus {
   readonly active: boolean;
