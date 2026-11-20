@@ -167,6 +167,8 @@ def handle_search(params):
         if not artist_name:
             artist_name = a.get('title', 'Unknown Artist')
         browse_id = a.get('browseId', '')
+        if not browse_id and a.get('artists') and len(a['artists']) > 0:
+            browse_id = a['artists'][0].get('id', '')
         thumbs = a.get('thumbnails', [])
         image_url = thumbs[-1].get('url') if thumbs else ''
         artists_list.append({
@@ -290,6 +292,13 @@ def handle_artist(params):
         source_id = source_id.split(':', 1)[1]
 
     client = get_yt()
+    if not source_id.startswith('UC') and not source_id.startswith('FLa'):
+        try:
+            found_artists = client.search(source_id, filter='artists')
+            if found_artists and len(found_artists) > 0 and found_artists[0].get('browseId'):
+                source_id = found_artists[0]['browseId']
+        except Exception:
+            pass
     artist_data = client.get_artist(source_id)
     if not artist_data:
         raise LookupError(f"Artis {source_id} tidak ditemukan")

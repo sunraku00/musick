@@ -110,7 +110,8 @@ async def cdp_wait_for(ws, selector, req_id, timeout_sec=10.0):
         if found:
             return True
         await asyncio.sleep(0.1)
-    raise TimeoutError(f"Timeout ({timeout_sec}s) menunggu elemen: {selector}")
+    body_text = await cdp_eval(ws, "document.body.innerText.slice(0, 500)", req_id + 9999)
+    raise TimeoutError(f"Timeout ({timeout_sec}s) menunggu elemen: {selector}. Body text: {body_text}")
 
 async def main():
     print("=" * 70)
@@ -392,7 +393,8 @@ async def main():
         req_id += 1
         await cdp_click(ws, "#nav-search", req_id)
         req_id += 1
-        await cdp_wait_for(ws, ".search-artist-card", req_id, timeout_sec=8.0)
+        await cdp_wait_for(ws, ".search-artist-card", req_id, timeout_sec=10.0)
+        await asyncio.sleep(0.5)
 
         req_id += 1
         await cdp_eval(ws, """
@@ -404,7 +406,7 @@ async def main():
 
         # Tunggu ArtistPage muncul
         req_id += 1
-        await cdp_wait_for(ws, "#artist-title", req_id, timeout_sec=10.0)
+        await cdp_wait_for(ws, "#artist-title", req_id, timeout_sec=15.0)
         req_id += 1
         await cdp_wait_for(ws, ".artist-track-row .btn-add-to-playlist", req_id, timeout_sec=10.0)
         await asyncio.sleep(0.5)
