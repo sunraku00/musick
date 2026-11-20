@@ -32,6 +32,8 @@ export const IPC_CHANNELS = {
   DB_DELETE_PLAYLIST: 'db:delete-playlist',
   DB_RENAME_PLAYLIST: 'db:rename-playlist',
   DB_REORDER_PLAYLIST_TRACKS: 'db:reorder-playlist-tracks',
+  DB_REORDER_QUEUE: 'db:reorder-queue',
+  DB_CREATE_PLAYLIST_WITH_TRACK: 'db:create-playlist-with-track',
   LIBRARY_CHANGED: 'library:changed',
 } as const;
 
@@ -98,6 +100,8 @@ export interface MusicApi {
   dbDeletePlaylist(playlistId: number): Promise<void>;
   dbRenamePlaylist(playlistId: number, name: string): Promise<void>;
   dbReorderPlaylistTracks(playlistId: number, trackIdsInOrder: number[]): Promise<void>;
+  dbReorderQueue(fromIndex: number, toIndex: number): Promise<void>;
+  dbCreatePlaylistWithTrack(name: string, description: string | undefined, track: Track): Promise<{ playlist: Playlist; playlistTrackId: number }>;
   onLibraryChanged(callback: (event: LibraryChangeEvent) => void): () => void;
   onSuspend(callback: () => void): () => void;
   onResume(callback: () => void): () => void;

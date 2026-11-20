@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import type { Track } from '../../shared/types';
 import { useLibrary } from '../contexts/LibraryContext';
+import { usePlayer } from '../contexts/PlayerContext';
 
 interface VirtualizedTrackListProps {
   tracks: readonly Track[];
@@ -20,6 +21,7 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
   viewportHeight = 400,
 }) => {
   const { isLiked, toggleLike } = useLibrary();
+  const { playNext, addToQueue } = usePlayer();
   const containerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
 
@@ -155,7 +157,49 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  className="btn-play-next"
+                  title="Putar Berikutnya"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playNext(track);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    fontSize: '13px',
+                    color: '#888888',
+                    cursor: 'pointer',
+                    padding: '4px',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
+                >
+                  ⏭
+                </button>
+
+                <button
+                  className="btn-add-to-queue"
+                  title="Tambah ke Antrean"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    addToQueue(track);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    fontSize: '13px',
+                    color: '#888888',
+                    cursor: 'pointer',
+                    padding: '4px',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+                  onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
+                >
+                  📑
+                </button>
+
                 {onAddToPlaylist && (
                   <button
                     className="btn-add-to-playlist"

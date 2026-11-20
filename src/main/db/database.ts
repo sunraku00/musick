@@ -110,7 +110,8 @@ export class DatabaseService {
 
         CREATE TABLE IF NOT EXISTS queue (
           queue_index INTEGER PRIMARY KEY,
-          track_json TEXT NOT NULL
+          track_json TEXT NOT NULL,
+          original_position INTEGER DEFAULT 0
         );
 
         CREATE TABLE IF NOT EXISTS history (
@@ -198,6 +199,14 @@ export class DatabaseService {
       const insertMeta = this.db.prepare('INSERT INTO schema_meta (version, migrated_at) VALUES (?, datetime(\'now\'))');
       insertMeta.run(2);
     }
+
+    // Pastikan kolom original_position ada di tabel queue (migrasi v2 -> v2.2)
+    try {
+      const queueCols = this.db.prepare('PRAGMA table_info(queue)').all() as any[];
+      if (!queueCols.some((c) => c.name === 'original_position')) {
+        this.db.exec('ALTER TABLE queue ADD COLUMN original_position INTEGER DEFAULT 0');
+      }
+    } catch {}
   }
 
   getSetting(key: string): string | null {
@@ -251,28 +260,76 @@ export class DatabaseService {
     };
   }
 
-  saveQueue(tracks: Track[]): void {
-    this.db.exec('DELETE FROM queue');
-    if (!tracks || tracks.length === 0) return;
-
-    const stmt = this.db.prepare('INSERT INTO queue (queue_index, track_json) VALUES (?, ?)');
-    for (let i = 0; i < tracks.length; i++) {
-      stmt.run(i, JSON.stringify(tracks[i]));
+  saveQueue(tracks: (Track & { originalPosition?: number })[]): void {
+    this.db.exec('BEGIN TRANSACTION');
+    try {
+      this.db.exec('DELETE FROM queue');
+      if (tracks && tracks.length > 0) {
+        const stmt = this.db.prepare(
+          'INSERT INTO queue (queue_index, track_json, original_position) VALUES (?, ?, ?)'
+        );
+        for (let i = 0; i < tracks.length; i++) {
+          const origPos =
+            typeof (tracks[i] as any).originalPosition === 'number'
+              ? (tracks[i] as any).originalPosition!
+              : i;
+          stmt.run(i, JSON.stringify(tracks[i]), origPos);
+        }
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
     }
   }
 
-  getQueue(): Track[] {
-    const stmt = this.db.prepare('SELECT track_json FROM queue ORDER BY queue_index ASC');
+  getQueue(): (Track & { originalPosition?: number })[] {
+    const stmt = this.db.prepare(
+      'SELECT track_json, original_position FROM queue ORDER BY queue_index ASC'
+    );
     const rows = stmt.all() as any[];
-    const result: Track[] = [];
+    const result: (Track & { originalPosition?: number })[] = [];
     for (const r of rows) {
       try {
-        result.push(JSON.parse(r.track_json));
+        const t = JSON.parse(r.track_json);
+        t.originalPosition = typeof r.original_position === 'number' ? r.original_position : 0;
+        result.push(t);
       } catch {
         // Abaikan entri rusak
       }
     }
     return result;
+  }
+
+  reorderQueue(fromIndex: number, toIndex: number): void {
+    const currentQueue = this.getQueue();
+    if (
+      fromIndex < 0 ||
+      fromIndex >= currentQueue.length ||
+      toIndex < 0 ||
+      toIndex >= currentQueue.length
+    ) {
+      throw new Error('Indeks reorder di luar rentang antrean');
+    }
+    if (fromIndex === toIndex) return;
+
+    const [moved] = currentQueue.splice(fromIndex, 1);
+    currentQueue.splice(toIndex, 0, moved);
+
+    this.db.exec('BEGIN TRANSACTION');
+    try {
+      this.db.exec('DELETE FROM queue');
+      const stmt = this.db.prepare(
+        'INSERT INTO queue (queue_index, track_json, original_position) VALUES (?, ?, ?)'
+      );
+      for (let i = 0; i < currentQueue.length; i++) {
+        stmt.run(i, JSON.stringify(currentQueue[i]), (currentQueue[i] as any).originalPosition ?? i);
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
   }
 
   addHistory(track: Track): void {
@@ -456,6 +513,47 @@ export class DatabaseService {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
+  }
+
+  createPlaylistWithTrack(
+    name: string,
+    description: string | undefined,
+    track: Track
+  ): { playlist: Playlist; playlistTrackId: number } {
+    const cleanName = (name || '').trim();
+    if (!cleanName) {
+      throw new Error('Nama playlist wajib diisi');
+    }
+    const truncatedName = cleanName.slice(0, 100);
+    const cleanDesc = description ? description.trim().slice(0, 300) : '';
+
+    this.db.exec('BEGIN TRANSACTION');
+    try {
+      const pStmt = this.db.prepare(`
+        INSERT INTO playlists (name, description, created_at, updated_at)
+        VALUES (?, ?, datetime('now'), datetime('now'))
+      `);
+      const info = pStmt.run(truncatedName, cleanDesc);
+      const playlistId = Number(info.lastInsertRowid);
+
+      const addRes = this.addTrackToPlaylist(playlistId, track);
+
+      this.db.exec('COMMIT');
+      return {
+        playlist: {
+          id: playlistId,
+          name: truncatedName,
+          description: cleanDesc,
+          trackCount: 1,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        playlistTrackId: addRes.playlistTrackId,
+      };
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
   }
 
   getPlaylists(): Playlist[] {

@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { PlayerStateMachine, type PlayerState } from '../../shared/playerStateMachine';
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
+import { PlayerStateMachine, type PlayerState, type RepeatMode } from '../../shared/playerStateMachine';
 import type { Track } from '../../shared/types';
 import { ID_STRINGS } from '../../shared/i18n/id';
 
@@ -18,6 +18,18 @@ interface PlayerContextValue {
   playTrack: (track: Track, queueContext?: Track[]) => void;
   retryPlay: () => void;
   showToast: (msg: string) => void;
+  // Fitur M2.2:
+  cycleRepeatMode: () => void;
+  setRepeatMode: (mode: RepeatMode) => void;
+  toggleShuffle: () => void;
+  setShuffle: (enabled: boolean) => void;
+  playNext: (track: Track) => void;
+  addToQueue: (track: Track) => void;
+  removeFromQueue: (index: number) => void;
+  reorderQueue: (fromIndex: number, toIndex: number) => Promise<void>;
+  isQueueOpen: boolean;
+  setIsQueueOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  toggleQueueOpen: () => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -31,6 +43,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [state, setState] = useState<PlayerState>(machine.getState());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isQueueOpen, setIsQueueOpen] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stalledTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -52,7 +65,6 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const handleStalled = () => {
       clearStalledTimer();
-      // Batas waktu 6 detik: jika buffer audio macet/stalled lebih dari 6 detik, anggap link putus
       stalledTimerRef.current = setTimeout(() => {
         console.warn('[AudioEngine] Aliran audio macet (stalled > 6s). Mengambil ulang stream...');
         machine.handleStreamError('STALLED', 'Aliran audio terhenti cukup lama.');
@@ -100,9 +112,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const initPersistence = async () => {
       try {
         if (window.musicApi) {
-          const [savedQueue, savedPlayback] = await Promise.all([
+          const [savedQueue, savedPlayback, savedRepeat, savedShuffle] = await Promise.all([
             window.musicApi.dbGetQueue(),
             window.musicApi.dbGetPlayback(),
+            window.musicApi.dbGetSetting('repeat_mode'),
+            window.musicApi.dbGetSetting('shuffle'),
           ]);
 
           if (savedQueue && savedQueue.length > 0) {
@@ -118,6 +132,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               positionSec: savedPlayback?.positionSec || 0,
               volume: savedPlayback?.volume ?? 0.8,
               isMuted: savedPlayback?.isMuted ?? false,
+              repeatMode: (savedRepeat as any) || 'off',
+              isShuffled: savedShuffle === 'true',
             });
           } else if (savedPlayback) {
             if (typeof savedPlayback.volume === 'number') {
@@ -145,7 +161,6 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (window.musicApi?.onResume) {
       cleanResume = window.musicApi.onResume(() => {
         console.log('[PlayerContext] Komputer bangun: memulihkan status dalam keadaan jeda...');
-        // Tetap dalam keadaan jeda sampai ditekan putar (PRD F2)
         machine.pause();
         setToastMessage('Komputer bangun dari mode tidur. Pemutaran tetap dijeda.');
         setTimeout(() => setToastMessage(null), 4000);
@@ -172,78 +187,75 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             .filter((d) => d.kind === 'audiooutput')
             .map((d) => d.deviceId);
 
-          // Cek apakah ada output yang hilang (misal headphone/headset Bluetooth dicabut)
-          const lostOutput = knownAudioOutputs.find((id) => id && !currentOutputs.includes(id));
-          knownAudioOutputs = currentOutputs;
-
-          if (lostOutput && machine.getState().status === 'playing') {
+          const outputLost = knownAudioOutputs.some((id) => !currentOutputs.includes(id));
+          if (outputLost) {
+            console.log('[PlayerContext] Perangkat audio aktif dicabut. Menjeda pemutaran demi privasi.');
             machine.pause();
-            setToastMessage(ID_STRINGS.player.audioDeviceDisconnected);
+            setToastMessage('Perangkat audio dicabut. Pemutaran dijeda otomatis.');
             setTimeout(() => setToastMessage(null), 4000);
           }
-        } catch {
-          // Abaikan bila akses mediaDevices gagal
+          knownAudioOutputs = currentOutputs;
+        } catch (e) {
+          console.warn('[PlayerContext] Gagal mengecek perubahan perangkat:', e);
         }
       };
+
       navigator.mediaDevices.addEventListener('devicechange', handleDeviceChange);
     }
 
-    if (typeof window !== 'undefined') {
-      (window as any).__testPlayTrack = (track: Track) => {
-        machine.setQueue([track], 0);
-      };
-    }
-
+    // Langganan event state dari state machine
     const unsubscribe = machine.subscribe(async (event) => {
       if (event.type === 'STATE_CHANGED') {
         setState(event.state);
 
-        // Beri tahu main process untuk mengaktifkan/menonaktifkan powerSaveBlocker (layar mati)
+        // Kontrol penangguhan sistem (prevent-app-suspension)
         if (window.musicApi?.setPowerSaveBlocker) {
           window.musicApi.setPowerSaveBlocker(event.state.status === 'playing').catch(() => {});
         }
 
-        // Sinkronisasi status audio DOM dengan state machine
+        // Sinkronisasi audio element
         if (audioRef.current) {
-          const domAudio = audioRef.current;
-          domAudio.volume = event.state.isMuted ? 0 : event.state.volume;
-
-          if (event.state.status === 'playing' && domAudio.paused && domAudio.src) {
-            domAudio.play().catch((e) => console.warn('Play interrupted:', e.message));
-          } else if (event.state.status === 'paused' && !domAudio.paused) {
-            domAudio.pause();
+          if (event.state.status === 'playing' && audioRef.current.paused) {
+            audioRef.current.play().catch((e) => console.warn('Auto-play blocked or delayed:', e.message));
+          } else if (event.state.status === 'paused' && !audioRef.current.paused) {
+            audioRef.current.pause();
           }
 
-          // Sinkronisasi posisi jika ada selisih loncatan manual seek (> 1s)
-          if (Math.abs(domAudio.currentTime - event.state.positionSec) > 1.5) {
-            domAudio.currentTime = event.state.positionSec;
+          audioRef.current.volume = event.state.volume;
+          audioRef.current.muted = event.state.isMuted;
+
+          if (Math.abs(audioRef.current.currentTime - event.state.positionSec) > 1.5) {
+            audioRef.current.currentTime = event.state.positionSec;
           }
         }
 
-        // Sinkronisasi metadata Media Session
+        // Perbarui metadata Windows Media Session (SMTC)
         if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
           const track = event.state.currentTrack;
           if (track) {
             navigator.mediaSession.metadata = new MediaMetadata({
               title: track.title,
-              artist: track.artists.map((a) => a.name).join(', '),
+              artist: track.artists.map((a) => a.name).join(', ') || ID_STRINGS.player.unknownArtist,
               album: track.album?.title || '',
-              artwork: track.coverUrl ? [{ src: track.coverUrl, sizes: '120x120', type: 'image/jpeg' }] : [],
+              artwork: track.coverUrl
+                ? [
+                    { src: track.coverUrl, sizes: '96x96', type: 'image/jpeg' },
+                    { src: track.coverUrl, sizes: '256x256', type: 'image/jpeg' },
+                    { src: track.coverUrl, sizes: '512x512', type: 'image/jpeg' },
+                  ]
+                : [],
             });
+            navigator.mediaSession.playbackState = event.state.status === 'playing' ? 'playing' : 'paused';
+          } else {
+            navigator.mediaSession.metadata = null;
+            navigator.mediaSession.playbackState = 'none';
           }
-          navigator.mediaSession.playbackState =
-            event.state.status === 'playing'
-              ? 'playing'
-              : event.state.status === 'paused'
-                ? 'paused'
-                : 'none';
         }
       } else if (event.type === 'NEED_RESOLVE') {
         try {
           const api = window.musicApi;
           if (!api) throw new Error('API musicApi tidak tersedia');
 
-          // Batas waktu resolve maksimal 8 detik (Tambahan B3)
           let timeoutHandle: NodeJS.Timeout;
           const resolvePromise = api.resolveStream(event.track.sourceId || event.track.id);
           const timeoutPromise = new Promise<never>((_, reject) => {
@@ -296,47 +308,6 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   }, [machine]);
 
-  // Prefetch stream lagu berikutnya di antrean saat lagu sekarang memutar (Tambahan B3 & Guardrails)
-  const prefetchedTrackIdRef = useRef<string | null>(null);
-  const pausedTimestampRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (state.status === 'paused') {
-      if (!pausedTimestampRef.current) {
-        pausedTimestampRef.current = Date.now();
-      }
-    } else if (state.status === 'playing') {
-      pausedTimestampRef.current = null;
-    }
-  }, [state.status]);
-
-  useEffect(() => {
-    // Guardrails prefetch:
-    // 1. Hanya prefetch bila sedang aktif memutar ('playing')
-    // 2. Berhenti dan jangan prefetch jika terjadi pembatasan sumber (BLOCKED / RATE_LIMITED)
-    // 3. Berhenti di ujung antrean (currentIndex >= queue.length - 1)
-    // 4. Tidak melakukan prefetch saat jeda lama (> 30s) atau status bukan playing
-    if (state.status !== 'playing') return;
-    if (state.error?.code === 'BLOCKED' || state.error?.code === 'RATE_LIMITED') return;
-    if (!state.currentTrack || state.queue.length === 0) return;
-
-    const nextIndex = state.currentIndex + 1;
-    if (nextIndex >= state.queue.length) {
-      // Ujung antrean: tidak ada lagu berikutnya untuk diprefetch
-      return;
-    }
-
-    const nextTrack = state.queue[nextIndex];
-    const nextId = nextTrack.sourceId || nextTrack.id;
-    if (nextId && prefetchedTrackIdRef.current !== nextId) {
-      prefetchedTrackIdRef.current = nextId;
-      // Prefetch satu lagu ke depan di latar belakang ke memory cache
-      window.musicApi?.resolveStream(nextId).catch((err) => {
-        console.warn('[PlayerContext] Prefetch stream gagal diabaikan:', err);
-      });
-    }
-  }, [state.currentTrack?.id, state.status, state.currentIndex, state.queue, state.error?.code]);
-
   // Persistensi otomatis status pemutar ke SQLite
   useEffect(() => {
     if (window.musicApi) {
@@ -361,6 +332,64 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       window.musicApi.dbAddHistory(state.currentTrack).catch(() => {});
     }
   }, [state.currentTrack?.id, state.status]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  }, []);
+
+  const cycleRepeatMode = useCallback(() => {
+    const nextMode = machine.cycleRepeatMode();
+    window.musicApi?.dbSetSetting('repeat_mode', nextMode).catch(() => {});
+    const label = nextMode === 'off' ? 'Ulang: Mati' : nextMode === 'all' ? 'Ulang: Semua Lagu' : 'Ulang: Satu Lagu';
+    showToast(label);
+  }, [machine, showToast]);
+
+  const setRepeatMode = useCallback((mode: RepeatMode) => {
+    machine.setRepeatMode(mode);
+    window.musicApi?.dbSetSetting('repeat_mode', mode).catch(() => {});
+  }, [machine]);
+
+  const toggleShuffle = useCallback(() => {
+    const nextShuffled = machine.toggleShuffle();
+    window.musicApi?.dbSetSetting('shuffle', nextShuffled ? 'true' : 'false').catch(() => {});
+    showToast(nextShuffled ? 'Acak Lagu: Aktif' : 'Acak Lagu: Nonaktif (Urutan Asal)');
+  }, [machine, showToast]);
+
+  const setShuffle = useCallback((enabled: boolean) => {
+    machine.setShuffle(enabled);
+    window.musicApi?.dbSetSetting('shuffle', enabled ? 'true' : 'false').catch(() => {});
+  }, [machine]);
+
+  const playNext = useCallback((track: Track) => {
+    machine.playNext(track);
+    showToast(`"${track.title}" akan diputar berikutnya`);
+  }, [machine, showToast]);
+
+  const addToQueue = useCallback((track: Track) => {
+    machine.addToQueue(track);
+    showToast(`"${track.title}" ditambahkan ke antrean`);
+  }, [machine, showToast]);
+
+  const removeFromQueue = useCallback((index: number) => {
+    machine.removeFromQueue(index);
+    showToast('Lagu dihapus dari antrean');
+  }, [machine, showToast]);
+
+  const reorderQueue = useCallback(async (fromIndex: number, toIndex: number) => {
+    machine.reorderQueue(fromIndex, toIndex);
+    if (window.musicApi) {
+      try {
+        await window.musicApi.dbReorderQueue(fromIndex, toIndex);
+      } catch (err) {
+        console.error('[PlayerContext] Gagal menyimpan urutan antrean ke DB:', err);
+      }
+    }
+  }, [machine]);
+
+  const toggleQueueOpen = useCallback(() => {
+    setIsQueueOpen((prev) => !prev);
+  }, []);
 
   const value: PlayerContextValue = {
     state,
@@ -389,10 +418,18 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         machine.play();
       }
     },
-    showToast: (msg: string) => {
-      setToastMessage(msg);
-      setTimeout(() => setToastMessage(null), 3000);
-    },
+    showToast,
+    cycleRepeatMode,
+    setRepeatMode,
+    toggleShuffle,
+    setShuffle,
+    playNext,
+    addToQueue,
+    removeFromQueue,
+    reorderQueue,
+    isQueueOpen,
+    setIsQueueOpen,
+    toggleQueueOpen,
   };
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;

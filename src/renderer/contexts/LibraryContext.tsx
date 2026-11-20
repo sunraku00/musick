@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import type { LibraryChangeEvent } from '../../shared/ipc';
 import type { Playlist, PlaylistDetails, PlaylistTrackItem, Track } from '../../shared/types';
+import { useToast } from './ToastContext';
 
 interface LibraryContextValue {
   likedTrackIds: Set<string>;
@@ -11,6 +12,7 @@ interface LibraryContextValue {
   isLiked: (trackId: string) => boolean;
   toggleLike: (track: Track) => Promise<boolean>;
   createPlaylist: (name: string, description?: string) => Promise<Playlist>;
+  createPlaylistAndAddTrack: (name: string, track: Track, description?: string) => Promise<Playlist>;
   renamePlaylist: (playlistId: number, newName: string) => Promise<void>;
   deletePlaylist: (playlistId: number) => Promise<void>;
   addTrackToPlaylist: (playlistId: number, track: Track) => Promise<{ added: boolean; isDuplicate: boolean; playlistTrackId: number }>;
@@ -24,6 +26,7 @@ interface LibraryContextValue {
 const LibraryContext = createContext<LibraryContextValue | null>(null);
 
 export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { showToast } = useToast();
   const [likedTrackIds, setLikedTrackIds] = useState<Set<string>>(new Set());
   const [likedTracks, setLikedTracks] = useState<Track[]>([]);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
@@ -222,10 +225,11 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
         console.error('[LibraryContext] Rollback toggleLike karena error DB:', err);
         setLikedTrackIds(prevIds);
         setLikedTracks(prevTracks);
+        showToast('Gagal memperbarui status suka. Silakan coba lagi.', 'error');
         throw err;
       }
     },
-    [refreshLikedTracks]
+    [refreshLikedTracks, showToast]
   );
 
   const createPlaylist = useCallback(
@@ -234,11 +238,51 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const cleanName = (name || '').trim().slice(0, 100);
       const cleanDesc = (description || '').trim().slice(0, 300);
 
-      const created = await window.musicApi.dbCreatePlaylist(cleanName, cleanDesc);
-      setPlaylists((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
-      return created;
+      try {
+        const created = await window.musicApi.dbCreatePlaylist(cleanName, cleanDesc);
+        setPlaylists((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
+        return created;
+      } catch (err) {
+        console.error('[LibraryContext] Gagal membuat playlist:', err);
+        showToast('Gagal membuat playlist. Silakan coba lagi.', 'error');
+        throw err;
+      }
     },
-    []
+    [showToast]
+  );
+
+  const createPlaylistAndAddTrack = useCallback(
+    async (name: string, track: Track, description?: string): Promise<Playlist> => {
+      if (!window.musicApi) throw new Error('musicApi tidak tersedia');
+      const cleanName = (name || '').trim().slice(0, 100);
+      const cleanDesc = (description || '').trim().slice(0, 300);
+
+      // Optimistic update (< 1 ms)
+      const tempId = -Date.now();
+      const optimisticPlaylist: Playlist = {
+        id: tempId,
+        name: cleanName,
+        description: cleanDesc,
+        trackCount: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      setPlaylists((prev) => [optimisticPlaylist, ...prev]);
+
+      try {
+        const res = await window.musicApi.dbCreatePlaylistWithTrack(cleanName, cleanDesc, track);
+        setPlaylists((prev) => [
+          res.playlist,
+          ...prev.filter((p) => p.id !== tempId && p.id !== res.playlist.id),
+        ]);
+        return res.playlist;
+      } catch (err) {
+        setPlaylists((prev) => prev.filter((p) => p.id !== tempId));
+        showToast('Gagal membuat playlist dan menambahkan lagu.', 'error');
+        throw err;
+      }
+    },
+    [showToast]
   );
 
   const renamePlaylist = useCallback(
@@ -259,10 +303,11 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } catch (err) {
         setPlaylists(prevPlaylists);
         setActivePlaylist(prevActive);
+        showToast('Gagal mengubah nama playlist.', 'error');
         throw err;
       }
     },
-    []
+    [showToast]
   );
 
   const deletePlaylist = useCallback(
@@ -282,15 +327,18 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } catch (err) {
         setPlaylists(prevPlaylists);
         setActivePlaylist(prevActive);
+        showToast('Gagal menghapus playlist.', 'error');
         throw err;
       }
     },
-    []
+    [showToast]
   );
 
   const addTrackToPlaylist = useCallback(
     async (playlistId: number, track: Track) => {
       if (!window.musicApi) throw new Error('musicApi tidak tersedia');
+      const prevPlaylists = playlistsRef.current;
+      const prevActive = activePlaylistRef.current;
 
       // 1. Optimistic update seketika (< 1 ms)
       setPlaylists((prev) =>
@@ -307,11 +355,15 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         return res;
       } catch (err) {
+        // Rollback
+        setPlaylists(prevPlaylists);
+        setActivePlaylist(prevActive);
+        showToast('Gagal menambahkan lagu ke playlist. Silakan coba lagi.', 'error');
         await refreshPlaylists();
         throw err;
       }
     },
-    [loadActivePlaylist, refreshPlaylists]
+    [loadActivePlaylist, refreshPlaylists, showToast]
   );
 
   const removeTrackFromPlaylist = useCallback(
@@ -342,10 +394,11 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } catch (err) {
         setActivePlaylist(prevActive);
         setPlaylists(prevPlaylists);
+        showToast('Gagal menghapus lagu dari playlist.', 'error');
         throw err;
       }
     },
-    []
+    [showToast]
   );
 
   const reorderPlaylistTracks = useCallback(
@@ -388,6 +441,7 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
       activePlaylist,
       toggleLike,
       createPlaylist,
+      createPlaylistAndAddTrack,
       renamePlaylist,
       deletePlaylist,
       addTrackToPlaylist,
@@ -407,6 +461,7 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isLiked,
         toggleLike,
         createPlaylist,
+        createPlaylistAndAddTrack,
         renamePlaylist,
         deletePlaylist,
         addTrackToPlaylist,

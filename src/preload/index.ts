@@ -114,6 +114,12 @@ const api: MusicApi = {
   dbReorderPlaylistTracks: (playlistId: number, trackIdsInOrder: number[]): Promise<void> => {
     return invokeIpc<void>(IPC_CHANNELS.DB_REORDER_PLAYLIST_TRACKS, playlistId, trackIdsInOrder);
   },
+  dbReorderQueue: (fromIndex: number, toIndex: number): Promise<void> => {
+    return invokeIpc<void>(IPC_CHANNELS.DB_REORDER_QUEUE, fromIndex, toIndex);
+  },
+  dbCreatePlaylistWithTrack: (name: string, description: string | undefined, track: Track): Promise<{ playlist: Playlist; playlistTrackId: number }> => {
+    return invokeIpc<{ playlist: Playlist; playlistTrackId: number }>(IPC_CHANNELS.DB_CREATE_PLAYLIST_WITH_TRACK, name, description, track);
+  },
   onLibraryChanged: (callback: (event: LibraryChangeEvent) => void): (() => void) => {
     const handler = (_e: unknown, event: LibraryChangeEvent) => callback(event);
     ipcRenderer.on(IPC_CHANNELS.LIBRARY_CHANGED, handler);

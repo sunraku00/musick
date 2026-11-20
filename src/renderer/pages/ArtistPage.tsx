@@ -8,7 +8,7 @@ import { AddToPlaylistModal } from '../components/PlaylistModal';
 
 export const ArtistPage: React.FC = () => {
   const { selectedArtistId, navigateToAlbum, navigateTo } = useNavigation();
-  const { setQueue, state: playerState, showToast } = usePlayer();
+  const { setQueue, state: playerState, showToast, playNext, addToQueue } = usePlayer();
   const { isLiked, toggleLike } = useLibrary();
 
   const [artist, setArtist] = useState<Artist | null>(null);
@@ -205,7 +205,47 @@ export const ArtistPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      className="btn-play-next"
+                      title="Putar Berikutnya"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playNext(track as Track);
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        fontSize: '13px',
+                        color: '#888888',
+                        cursor: 'pointer',
+                        padding: '4px',
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+                      onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
+                    >
+                      ⏭
+                    </button>
+                    <button
+                      className="btn-add-to-queue"
+                      title="Tambah ke Antrean"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addToQueue(track as Track);
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        fontSize: '13px',
+                        color: '#888888',
+                        cursor: 'pointer',
+                        padding: '4px',
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+                      onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
+                    >
+                      📑
+                    </button>
                     <button
                       className="btn-add-to-playlist"
                       title="Tambah ke Playlist"

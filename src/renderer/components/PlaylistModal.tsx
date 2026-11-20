@@ -194,7 +194,7 @@ interface AddToPlaylistModalProps {
 }
 
 export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, isOpen, onClose, onSuccess }) => {
-  const { playlists, addTrackToPlaylist, createPlaylist, isLoading } = useLibrary();
+  const { playlists, addTrackToPlaylist, createPlaylist, createPlaylistAndAddTrack, isLoading } = useLibrary();
   const [isCreating, setIsCreating] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [duplicateTarget, setDuplicateTarget] = useState<Playlist | null>(null);
@@ -251,11 +251,10 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
     if (!cleanName) return;
 
     try {
-      const created = await createPlaylist(cleanName.slice(0, 100));
-      const res = await addTrackToPlaylist(created.id, track);
+      const created = await createPlaylistAndAddTrack(cleanName.slice(0, 100), track);
       setNewPlaylistName('');
       setIsCreating(false);
-      onSuccess(created.name, res.isDuplicate);
+      onSuccess(created.name, false);
       onClose();
     } catch (err) {
       console.error('Gagal membuat dan menambahkan lagu:', err);

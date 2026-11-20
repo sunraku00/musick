@@ -12,7 +12,22 @@ function formatTime(seconds: number): string {
 }
 
 export const PlayerBar: React.FC = () => {
-  const { state, togglePlay, pause, seek, setVolume, toggleMute, previous, next, retryPlay, showToast } = usePlayer();
+  const {
+    state,
+    togglePlay,
+    pause,
+    seek,
+    setVolume,
+    toggleMute,
+    previous,
+    next,
+    retryPlay,
+    showToast,
+    cycleRepeatMode,
+    toggleShuffle,
+    toggleQueueOpen,
+    isQueueOpen,
+  } = usePlayer();
   const { isLiked: checkLiked, toggleLike } = useLibrary();
   const { currentTrack, status, positionSec, durationSec, volume, isMuted, error } = state;
 
@@ -190,9 +205,35 @@ export const PlayerBar: React.FC = () => {
           maxWidth: '560px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          {/* Tombol Acak (Shuffle) */}
+          <button
+            id="btn-shuffle"
+            onClick={toggleShuffle}
+            aria-label="Acak Lagu"
+            title={state.isShuffled ? 'Matikan Acak (Urutan Asal)' : 'Nyalakan Acak'}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: state.isShuffled ? '#1db954' : '#888888',
+              fontSize: '16px',
+              cursor: 'pointer',
+              padding: '6px',
+              transition: 'color 0.15s',
+            }}
+            onMouseEnter={(e) => {
+              if (!state.isShuffled) e.currentTarget.style.color = '#ffffff';
+            }}
+            onMouseLeave={(e) => {
+              if (!state.isShuffled) e.currentTarget.style.color = '#888888';
+            }}
+          >
+            🔀
+          </button>
+
           {/* Tombol Sebelumnya */}
           <button
+            id="btn-previous"
             onClick={previous}
             disabled={!currentTrack}
             aria-label={ID_STRINGS.player.previous}
@@ -250,6 +291,7 @@ export const PlayerBar: React.FC = () => {
 
           {/* Tombol Berikutnya */}
           <button
+            id="btn-next"
             onClick={next}
             disabled={!currentTrack}
             aria-label={ID_STRINGS.player.next}
@@ -270,6 +312,37 @@ export const PlayerBar: React.FC = () => {
             }}
           >
             ⏭
+          </button>
+
+          {/* Tombol Ulang (Repeat) */}
+          <button
+            id="btn-repeat"
+            onClick={cycleRepeatMode}
+            aria-label="Ulangi Lagu"
+            title={
+              state.repeatMode === 'off'
+                ? 'Ulang: Mati'
+                : state.repeatMode === 'all'
+                ? 'Ulang: Semua Lagu'
+                : 'Ulang: Satu Lagu'
+            }
+            style={{
+              background: 'none',
+              border: 'none',
+              color: state.repeatMode !== 'off' ? '#1db954' : '#888888',
+              fontSize: '16px',
+              cursor: 'pointer',
+              padding: '6px',
+              transition: 'color 0.15s',
+            }}
+            onMouseEnter={(e) => {
+              if (state.repeatMode === 'off') e.currentTarget.style.color = '#ffffff';
+            }}
+            onMouseLeave={(e) => {
+              if (state.repeatMode === 'off') e.currentTarget.style.color = '#888888';
+            }}
+          >
+            {state.repeatMode === 'one' ? '🔂' : '🔁'}
           </button>
         </div>
 
@@ -339,6 +412,32 @@ export const PlayerBar: React.FC = () => {
             accentColor: '#1db954',
           }}
         />
+
+        {/* Tombol Toggle Panel Antrean */}
+        <button
+          id="btn-toggle-queue"
+          onClick={toggleQueueOpen}
+          aria-label="Antrean Pemutaran"
+          title="Buka/Tutup Antrean Pemutaran"
+          style={{
+            background: 'none',
+            border: 'none',
+            color: isQueueOpen ? '#1db954' : '#b3b3b3',
+            fontSize: '16px',
+            cursor: 'pointer',
+            padding: '6px',
+            marginLeft: '4px',
+            transition: 'color 0.15s, transform 0.1s',
+          }}
+          onMouseEnter={(e) => {
+            if (!isQueueOpen) e.currentTarget.style.color = '#ffffff';
+          }}
+          onMouseLeave={(e) => {
+            if (!isQueueOpen) e.currentTarget.style.color = '#b3b3b3';
+          }}
+        >
+          📑
+        </button>
       </div>
 
       {isPlaylistModalOpen && currentTrack && (

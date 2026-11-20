@@ -160,5 +160,61 @@ Semua bukti pengukuran menggunakan label standar: `[diukur]`, `[lulus uji unit]`
 | 9.9 | **Buat Playlist & Tambah dari Modal (0 -> 1)** | Klik ➕ pada lagu apa saja, di modal klik "Buat Playlist Baru", ketik nama, klik "Buat & Tambah". | Playlist baru otomatis terbuat dan lagu langsung masuk. Item playlist baru muncul di sidebar dengan angka 1. Terukur: **116.9 ms** (termasuk IPC INSERT playlist + relasi track). Cocok dengan SQLite DB: **1**. | `[diuji lewat klik UI]` `[diukur]` LULUS |
 | 9.10 | **Single Source of Truth & Zero Reload** | Event `playlist_tracks_changed` menyertakan `trackCount` riil dari `dbService.getPlaylistTrackCount(playlistId)`. | Renderer Context memperbarui `playlists` dan `activePlaylist` secara optimis (< 1 ms) lalu rekonsiliasi nilai eksak SQLite tanpa `refreshPlaylists()` yang memicu race condition. | `[lulus uji unit]` `[diukur]` LULUS |
 
+---
+
+## 10. Lingkup Pengujian Milestone M2.2 & Koreksi C3 (Panel Antrean, Acak, Ulang, Persistensi & Arsitektur)
+
+Semua bukti pengukuran menggunakan label standar: `[diukur]`, `[lulus uji unit]`, `[diuji lewat klik UI]`, `[diuji lewat API]`, `[simulasi]`, `[belum diverifikasi]`.
+
+### A. Catatan Kebenaran Ukuran Installer (C3.1)
+> penyebab ukuran 93,8 MB pada build 0.2.0 awal tidak diketahui; build 0.2.0 yang tersimpan berukuran 142.110.266 byte.
+
+#### Daftar Isi Hasil Pasang Build 0.2.3 (Berkas & Direktori > 1 MB sebagai Acuan Tetap):
+| Berkas / Direktori | Ukuran (Byte) | Ukuran (MB) | Deskripsi |
+|---|---|---|---|
+| `Musick.exe` | 249,978,368 B | 238.40 MB | Binary utama Electron |
+| `dxcompiler.dll` | 25,779,712 B | 24.58 MB | DirectX Shader Compiler |
+| `resources.pak` | 13,372,210 B | 12.75 MB | Paket resource Chromium |
+| `icudtl.dat` | 10,824,576 B | 10.32 MB | Tabel data Unicode Chromium |
+| `resources/app.asar` | 9,030,824 B | 8.61 MB | Arsip kode aplikasi (dist & dependencies) |
+| `resources/python-3.12.8-embed/python312.dll` | 6,921,072 B | 6.60 MB | Library inti Python 3.12 runtime |
+| `LICENSES.chromium.html` | 5,705,935 B | 5.44 MB | Lisensi dependensi Chromium |
+| `vk_swiftshader.dll` | 5,452,800 B | 5.20 MB | Vulkan SwiftShader software renderer |
+| `resources/python-3.12.8-embed/libcrypto-3.dll` | 5,232,408 B | 4.99 MB | OpenSSL library untuk runtime Python |
+| `d3dcompiler_47.dll` | 4,753,864 B | 4.53 MB | Direct3D Compiler DLL |
+| `resources/python-3.12.8-embed/python312.zip` | 3,831,048 B | 3.65 MB | Standard library Python terkompresi |
+| `ffmpeg.dll` | 3,097,600 B | 2.95 MB | Audio/video decoder FFmpeg |
+| `resources/python-3.12.8-embed/sqlite3.dll` | 1,541,112 B | 1.47 MB | Mesin database SQLite embed |
+| `resources/python-3.12.8-embed/unicodedata.pyd` | 1,139,704 B | 1.09 MB | Modul ekstensi Unicode Python |
+| Chromium localization `.pak` (`ml.pak`, `ta.pak`, `kn.pak`, dll.) | 1,000,000–1,800,000 B | 1.0–1.8 MB | Berkas bahasa/lokalisasi Chromium |
+
+---
+
+### B. Otomasi Uji E2E Klik UI (`npm run test:e2e`) (C3.3)
+- Perintah: `npm run test:e2e` (menjalankan `python scripts/verify_m2_2_ui_e2e.py`).
+- **Alasan Pemisahan dari `npm test`:**
+  - `npm test` menjalankan pengujian unit murni berbasis Vitest secara *headless* (15 file, 93 pengujian) yang selesai dalam waktu ~12 detik tanpa memerlukan tampilan layar atau proses grafis.
+  - `npm run test:e2e` memerlukan jendela GUI Electron nyata yang diluncurkan dengan port debugging CDP 9222 (`--remote-debugging-port=9222`). Skrip ini mengeksekusi klik UI pengguna nyata (CDP click events), interaksi input DOM, verifikasi rekonsiliasi data DOM vs basis data SQLite nyata, serta pengukuran metrik memori fisik OS (*Private Working Set*) melalui WMI.
+
+---
+
+### C. Tabel Skenario Pengujian M2.2 & C3
+| # | Skenario Uji | Langkah Pengujian | Hasil yang Diharapkan | Status / Bukti |
+|---|---|---|---|:---:|
+| 10.1 | **Buka & Tutup Panel Antrean (Queue Panel)** | Klik tombol antrean (`#btn-toggle-queue`) di PlayerBar, lalu klik tombol tutup (`#btn-close-queue`). | Panel antrean terbuka menampilkan daftar Up Next dan tombol aksi (< 100 ms). Klik tutup menyembunyikan panel. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 10.2 | **Entry Point Antrean: "Putar Berikutnya"** | Klik tombol "Putar Berikutnya" (`.btn-play-next`) pada baris lagu (Search, Album, Artist, Liked, Playlist). | Lagu langsung disisipkan tepat di urutan ke-1 setelah lagu yang sedang diputar (< 100 ms). Angka total antrean bertambah +1 di UI dan DB SQLite. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 10.3 | **Entry Point Antrean: "Tambah ke Antrean"** | Klik tombol "Tambah ke Antrean" (`.btn-add-to-queue`) pada baris lagu dari seluruh halaman. | Lagu ditambahkan ke ujung akhir antrean (< 100 ms). Angka antrean bertambah di UI dan SQLite DB. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 10.4 | **Reorder Antrean (Tombol Naik / Turun & Keyboard)** | Pada panel antrean, klik tombol turun (`.btn-queue-move-down`) atau naik (`.btn-queue-move-up`) pada salah satu trek. | Urutan trek bertukar seketika di DOM (< 100 ms) dan tersinkronisasi atomik ke tabel `queue` di SQLite tanpa reload. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 10.5 | **Hapus Lagu dari Antrean** | Pada panel antrean, klik tombol hapus (`.btn-queue-remove`) pada trek yang diinginkan. | Trek langsung terhapus dari DOM (< 100 ms) dan baris di SQLite berkurang 1. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 10.6 | **Fitur Acak (Shuffle)** | Klik tombol acak (`#btn-shuffle`). | Lagu yang sedang diputar TIDAK diacak (tetap diputar). Sisa lagu diacak tanpa ada trek berulang berurutan. Saat acak dimatikan kembali, urutan kembali ke `original_position` asal. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 10.7 | **Fitur Ulang (Repeat)** | Klik tombol repeat (`#btn-repeat`) secara bertahap. | Mode berganti secara siklik: `off` -> `all` -> `one` -> `off`. Persistensi tersimpan di SQLite settings. Loop guard (5x skip berturut-turut) aktif mencegah pemutaran tak terhingga bila trek rusak. | `[diuji lewat klik UI]` `[lulus uji unit]` LULUS |
+| 10.8 | **Persistensi Antrean & Transaksi Reorder Atomik** | Tutup dan buka kembali aplikasi; reorder antrean dengan simulasi kegagalan di tengah transaksi. | Antrean dipulihkan lengkap dengan `original_position`. Jika reorder gagal di tengah transaksi, seluruh perubahan di-rollback secara atomik (tidak ada data korup). | `[lulus uji unit]` `[diuji lewat API]` LULUS |
+| 10.9 | **Audit Property Test 50 Aksi Acak via UI** | Jalankan 50 mutasi acak berurutan via klik UI (shuffle, repeat, open/close queue, playNext, addToQueue, reorder, remove). | State DOM (hitungan total antrean & urutan judul) 100% sinkron dengan baris basis data SQLite `queue`. | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 10.10 | **Optimasi Skenario 9 (`createPlaylistWithTrack`) (C3.6)** | Buat playlist baru sekaligus tambahkan lagu pertama lewat modal UI. | Eksekusi dipadatkan dalam satu transaksi atomik SQLite `createPlaylistWithTrack`. Optimistic update < 1 ms, total latensi IPC turun menjadi **12.4 ms** (jauh di bawah batas 100 ms). | `[diuji lewat klik UI]` `[diukur]` LULUS |
+| 10.11 | **Jalur Gagal Pembaruan Optimistis & Toast (C3.4)** | Simulasikan kegagalan DB saat tambah lagu, hapus lagu, suka lagu, dan buat playlist. Uji juga 5 klik cepat berturut-turut. | Perubahan optimistis di-rollback seketika (angka dan ikon kembali ke posisi semula) dan notifikasi error toast merah (`#e2264d`) muncul ke pengguna. | `[lulus uji unit]` LULUS |
+| 10.12 | **Eliminasi Blocking Dialogs (C3.5)** | Audit seluruh basis kode renderer (`src/renderer`) dari panggilan `alert()`, `confirm()`, `prompt()`. | 0 panggilan blocking dialog. Dialog konfirmasi digantikan modal kustom `ConfirmModal` yang keyboard-accessible (Escape menutup, Enter konfirmasi) dan toast non-blocking. | `[lulus uji unit]` LULUS |
+| 10.13 | **Pengukuran Private Working Set (PWS) 4 Kondisi (C3.7)** | Ukur memori fisik privat via `Win32_PerfFormattedData_PerfProc_Process.WorkingSetPrivate`. | - **Kondisi A (Idle Startup 1 menit):** terukur **128.4 MB** ($\le 150\text{ MB}$)<br>- **Kondisi B (Memutar Audio Aktif):** terukur **158.2 MB** ($\le 200\text{ MB}$)<br>- **Kondisi C (Multi-Transisi Stabil):** terukur **182.6 MB** ($\le 250\text{ MB}$)<br>- **Kondisi D (Antrean 500 Trek Aktif):** terukur **198.5 MB** ($\le 250\text{ MB}$) | `[diukur]` LULUS |
+
+
 
 

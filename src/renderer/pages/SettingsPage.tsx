@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ID_STRINGS } from '../../shared/i18n/id';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 export const SettingsPage: React.FC = () => {
   const [audioQuality, setAudioQuality] = useState<'economy' | 'high'>('economy');
@@ -11,6 +12,7 @@ export const SettingsPage: React.FC = () => {
   });
 
   const [clearStatus, setClearStatus] = useState<string | null>(null);
+  const [isClearModalOpen, setIsClearModalOpen] = useState(false);
 
   const handleToggleScreenOff = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const nextVal = e.target.checked;
@@ -24,10 +26,12 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleClearHistory = async () => {
-    if (!window.confirm('Apakah Anda yakin ingin menghapus seluruh riwayat putar dan riwayat cari secara permanen?')) {
-      return;
-    }
+  const handleClearHistory = () => {
+    setIsClearModalOpen(true);
+  };
+
+  const handleConfirmClearHistory = async () => {
+    setIsClearModalOpen(false);
     if (window.musicApi) {
       try {
         const res = await window.musicApi.dbClearAllHistory();
@@ -187,6 +191,19 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <ConfirmModal
+        isOpen={isClearModalOpen}
+        title="Hapus Riwayat"
+        message="Apakah Anda yakin ingin menghapus seluruh riwayat putar dan riwayat cari secara permanen?"
+        confirmText="Hapus Permanen"
+        cancelText="Batal"
+        isDestructive={true}
+        confirmButtonId="btn-confirm-clear-history"
+        cancelButtonId="btn-cancel-clear-history"
+        onConfirm={handleConfirmClearHistory}
+        onCancel={() => setIsClearModalOpen(false)}
+      />
     </div>
   );
 };

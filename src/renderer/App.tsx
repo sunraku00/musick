@@ -11,10 +11,13 @@ import { ArtistPage } from './pages/ArtistPage';
 import { AlbumPage } from './pages/AlbumPage';
 import { LikedSongsPage } from './pages/LikedSongsPage';
 import { PlaylistPage } from './pages/PlaylistPage';
+import { QueuePanel } from './components/QueuePanel';
+import { ToastProvider, useToast } from './contexts/ToastContext';
 
 const AppContent: React.FC = () => {
   const { currentPage } = useNavigation();
-  const { toastMessage, state, togglePlay, seek, setVolume, toggleMute } = usePlayer();
+  const { state, togglePlay, seek, setVolume, toggleMute, isQueueOpen, setIsQueueOpen } = usePlayer();
+  const { toastMessage, toastType } = useToast();
 
   // Aksesibilitas Keyboard Global (PRD F2)
   useEffect(() => {
@@ -94,12 +97,13 @@ const AppContent: React.FC = () => {
       {/* Toast Notification */}
       {toastMessage && (
         <div
+          id="toast-notification"
           style={{
             position: 'fixed',
             top: '20px',
             right: '20px',
-            backgroundColor: '#1db954',
-            color: '#000000',
+            backgroundColor: toastType === 'error' ? '#e2264d' : '#1db954',
+            color: toastType === 'error' ? '#ffffff' : '#000000',
             fontWeight: 600,
             fontSize: '13px',
             padding: '10px 18px',
@@ -137,18 +141,23 @@ const AppContent: React.FC = () => {
 
       {/* Bottom Player Bar */}
       <PlayerBar />
+
+      {/* Slide-out Queue Panel */}
+      <QueuePanel isOpen={isQueueOpen} onClose={() => setIsQueueOpen(false)} />
     </div>
   );
 };
 
 export const App: React.FC = () => {
   return (
-    <NavigationProvider>
-      <LibraryProvider>
-        <PlayerProvider>
-          <AppContent />
-        </PlayerProvider>
-      </LibraryProvider>
-    </NavigationProvider>
+    <ToastProvider>
+      <NavigationProvider>
+        <LibraryProvider>
+          <PlayerProvider>
+            <AppContent />
+          </PlayerProvider>
+        </LibraryProvider>
+      </NavigationProvider>
+    </ToastProvider>
   );
 };

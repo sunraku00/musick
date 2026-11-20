@@ -26,7 +26,7 @@ describe('Live Test: YtMusicSource (Online YouTube Music via Bridge)', () => {
         expect(err).toBeInstanceOf(MusicSourceError);
         console.warn('Live search offline/rate-limited:', (err as MusicSourceError).code);
       }
-    });
+    }, 15000);
 
     it('kueri kosong mengembalikan hasil kosong tanpa memanggil jaringan', async () => {
       const result = await source.search('   ');

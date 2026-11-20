@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigation } from '../contexts/NavigationContext';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useLibrary } from '../contexts/LibraryContext';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 function formatDuration(sec?: number): string {
   if (!sec || isNaN(sec)) return '--:--';
@@ -12,11 +13,13 @@ function formatDuration(sec?: number): string {
 
 export const PlaylistPage: React.FC = () => {
   const { selectedPlaylistId, navigateTo } = useNavigation();
-  const { playTrack, showToast, state: playerState } = usePlayer();
+  const { playTrack, showToast, state: playerState, playNext, addToQueue } = usePlayer();
   const { activePlaylist: playlist, loadActivePlaylist, deletePlaylist, renamePlaylist, removeTrackFromPlaylist, reorderPlaylistTracks } = useLibrary();
   const [isLoading, setIsLoading] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameVal, setEditNameVal] = useState('');
+
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   useEffect(() => {
     if (selectedPlaylistId) {
@@ -25,16 +28,20 @@ export const PlaylistPage: React.FC = () => {
     }
   }, [selectedPlaylistId, loadActivePlaylist]);
 
-  const handleDeletePlaylist = async () => {
+  const handleDeletePlaylist = () => {
     if (!playlist) return;
-    if (window.confirm(`Yakin ingin menghapus playlist "${playlist.name}"? Lagu di database tidak akan terhapus.`)) {
-      try {
-        await deletePlaylist(playlist.id);
-        showToast(`Playlist "${playlist.name}" dihapus`);
-        navigateTo('home');
-      } catch (err) {
-        console.error('Gagal menghapus playlist:', err);
-      }
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleConfirmDeletePlaylist = async () => {
+    if (!playlist) return;
+    setIsDeleteModalOpen(false);
+    try {
+      await deletePlaylist(playlist.id);
+      showToast(`Playlist "${playlist.name}" dihapus`);
+      navigateTo('home');
+    } catch (err) {
+      console.error('Gagal menghapus playlist:', err);
     }
   };
 
@@ -337,6 +344,49 @@ export const PlaylistPage: React.FC = () => {
                     ▼
                   </button>
 
+                  {/* Putar Berikutnya & Tambah ke Antrean */}
+                  <button
+                    className="btn-play-next"
+                    title="Putar Berikutnya"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playNext(track);
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      fontSize: '13px',
+                      color: '#888',
+                      cursor: 'pointer',
+                      padding: '4px',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+                    onMouseLeave={(e) => (e.currentTarget.style.color = '#888')}
+                  >
+                    ⏭
+                  </button>
+
+                  <button
+                    className="btn-add-to-queue"
+                    title="Tambah ke Antrean"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      addToQueue(track);
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      fontSize: '13px',
+                      color: '#888',
+                      cursor: 'pointer',
+                      padding: '4px',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+                    onMouseLeave={(e) => (e.currentTarget.style.color = '#888')}
+                  >
+                    📑
+                  </button>
+
                   {/* Remove Track Button */}
                   <button
                     className="btn-remove-track"
@@ -364,6 +414,20 @@ export const PlaylistPage: React.FC = () => {
             );
           })}
         </div>
+      )}
+      {playlist && (
+        <ConfirmModal
+          isOpen={isDeleteModalOpen}
+          title="Hapus Playlist"
+          message={`Yakin ingin menghapus playlist "${playlist.name}"? Lagu di database tidak akan terhapus.`}
+          confirmText="Hapus"
+          cancelText="Batal"
+          isDestructive={true}
+          confirmButtonId="btn-confirm-delete-playlist"
+          cancelButtonId="btn-cancel-delete-playlist"
+          onConfirm={handleConfirmDeletePlaylist}
+          onCancel={() => setIsDeleteModalOpen(false)}
+        />
       )}
     </div>
   );

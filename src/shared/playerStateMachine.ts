@@ -1,16 +1,21 @@
 import type { Track } from './types';
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
+export type RepeatMode = 'off' | 'all' | 'one';
 
 export interface PlayerError {
   code: string;
   message: string;
 }
 
+export interface PlayerTrackItem extends Track {
+  originalPosition?: number;
+}
+
 export interface PlayerState {
-  queue: Track[];
+  queue: PlayerTrackItem[];
   currentIndex: number;
-  currentTrack: Track | null;
+  currentTrack: PlayerTrackItem | null;
   status: PlayerStatus;
   positionSec: number;
   durationSec: number;
@@ -19,6 +24,8 @@ export interface PlayerState {
   retryCount: number;
   consecutiveSkips: number;
   error: PlayerError | null;
+  repeatMode: RepeatMode;
+  isShuffled: boolean;
 }
 
 export type PlayerEvent =
@@ -27,7 +34,8 @@ export type PlayerEvent =
   | { type: 'TOAST'; message: string };
 
 export class PlayerStateMachine {
-  private queue: Track[] = [];
+  private queue: PlayerTrackItem[] = [];
+  private originalQueue: PlayerTrackItem[] = [];
   private currentIndex: number = -1;
   private status: PlayerStatus = 'idle';
   private positionSec: number = 0;
@@ -37,6 +45,8 @@ export class PlayerStateMachine {
   private retryCount: number = 0;
   private consecutiveSkips: number = 0;
   private error: PlayerError | null = null;
+  private repeatMode: RepeatMode = 'off';
+  private isShuffled: boolean = false;
 
   private listeners: ((event: PlayerEvent) => void)[] = [];
 
@@ -75,6 +85,8 @@ export class PlayerStateMachine {
       retryCount: this.retryCount,
       consecutiveSkips: this.consecutiveSkips,
       error: this.error ? { ...this.error } : null,
+      repeatMode: this.repeatMode,
+      isShuffled: this.isShuffled,
     };
   }
 
@@ -88,10 +100,19 @@ export class PlayerStateMachine {
     positionSec?: number;
     volume?: number;
     isMuted?: boolean;
+    repeatMode?: RepeatMode;
+    isShuffled?: boolean;
   }): void {
     if (!saved.queue || saved.queue.length === 0) return;
 
-    this.queue = [...saved.queue];
+    this.queue = saved.queue.map((t, idx) => ({
+      ...t,
+      originalPosition: (t as any).originalPosition ?? idx,
+    }));
+    this.originalQueue = [...this.queue].sort(
+      (a, b) => (a.originalPosition ?? 0) - (b.originalPosition ?? 0)
+    );
+
     const targetIdx = Math.max(0, Math.min(saved.currentIndex, this.queue.length - 1));
     this.currentIndex = targetIdx;
     this.positionSec = Math.max(0, saved.positionSec || 0);
@@ -103,6 +124,12 @@ export class PlayerStateMachine {
     if (typeof saved.isMuted === 'boolean') {
       this.isMuted = saved.isMuted;
     }
+    if (saved.repeatMode) {
+      this.repeatMode = saved.repeatMode;
+    }
+    if (typeof saved.isShuffled === 'boolean') {
+      this.isShuffled = saved.isShuffled;
+    }
     this.retryCount = 0;
     this.consecutiveSkips = 0;
     this.error = null;
@@ -110,11 +137,12 @@ export class PlayerStateMachine {
   }
 
   /**
-   * Setel antrean dan mulai memutar lagu pada indeks yang ditentukan (default: 0).
+   * Setel antrean baru dan mulai memutar lagu pada indeks yang ditentukan (default: 0).
    */
   setQueue(tracks: Track[], startIndex = 0): void {
     if (!tracks || tracks.length === 0) {
       this.queue = [];
+      this.originalQueue = [];
       this.currentIndex = -1;
       this.status = 'idle';
       this.positionSec = 0;
@@ -124,7 +152,15 @@ export class PlayerStateMachine {
       return;
     }
 
-    this.queue = [...tracks];
+    const items: PlayerTrackItem[] = tracks.map((t, idx) => ({
+      ...t,
+      originalPosition: (t as any).originalPosition ?? idx,
+    }));
+
+    this.originalQueue = [...items];
+    this.queue = [...items];
+    this.isShuffled = false;
+
     const targetIndex = Math.max(0, Math.min(startIndex, this.queue.length - 1));
     this.playIndex(targetIndex);
   }
@@ -184,7 +220,6 @@ export class PlayerStateMachine {
   seek(newPositionSec: number): void {
     if (!this.queue[this.currentIndex]) return;
 
-    // Jika menggeser melebihi durasi, perlakukan sebagai akhir lagu
     if (this.durationSec > 0 && newPositionSec >= this.durationSec) {
       this.positionSec = this.durationSec;
       this.notifyStateChange();
@@ -196,17 +231,12 @@ export class PlayerStateMachine {
     this.notifyStateChange();
   }
 
-  /**
-   * Pembaruan posisi waktu pemutaran (timeupdate event).
-   * Reset penghitung lompatan jika lagu terputar stabil lebih dari 5 detik.
-   */
   onTimeUpdate(currentSec: number, durationSec?: number): void {
     this.positionSec = Math.max(0, currentSec);
     if (durationSec && durationSec > 0) {
       this.durationSec = durationSec;
     }
 
-    // PRD F2: Reset penghitung lompatan beruntun saat lagu benar-benar terputar > 5 detik
     if (this.positionSec > 5 && this.consecutiveSkips > 0) {
       this.consecutiveSkips = 0;
     }
@@ -214,11 +244,6 @@ export class PlayerStateMachine {
     this.notifyStateChange();
   }
 
-  /**
-   * Tombol "Sebelumnya":
-   * Jika lagu sudah diputar lebih dari 3 detik, mulai ulang lagu (detik 0).
-   * Jika <= 3 detik, pindah ke lagu sebelumnya di antrean.
-   */
   previous(): void {
     if (this.positionSec > 3) {
       this.seek(0);
@@ -227,43 +252,42 @@ export class PlayerStateMachine {
 
     if (this.currentIndex > 0) {
       this.playIndex(this.currentIndex - 1);
+    } else if (this.repeatMode === 'all' && this.queue.length > 0) {
+      this.playIndex(this.queue.length - 1);
     } else {
-      // Jika di lagu pertama, tetap restart ke awal
       this.seek(0);
     }
   }
 
-  /**
-   * Tombol "Berikutnya":
-   * Pindah ke lagu berikutnya dalam antrean jika masih ada.
-   */
   next(): void {
     if (this.currentIndex < this.queue.length - 1) {
       this.playIndex(this.currentIndex + 1);
     } else {
-      // Akhir antrean
-      this.status = 'idle';
-      this.positionSec = 0;
-      this.notifyStateChange();
+      if (this.repeatMode === 'all' && this.queue.length > 0) {
+        this.playIndex(0);
+      } else {
+        this.status = 'idle';
+        this.positionSec = 0;
+        this.notifyStateChange();
+      }
     }
   }
 
   handleTrackEnded(): void {
+    if (this.repeatMode === 'one') {
+      if (this.currentIndex >= 0 && this.queue[this.currentIndex]) {
+        this.playIndex(this.currentIndex);
+        return;
+      }
+    }
     this.next();
   }
 
-  /**
-   * Penanganan kegagalan pemutaran atau kedaluwarsa URL stream (F2 & Ketahanan Stream).
-   * 1. Coba ulang (retry) hingga 2 kali berturut-turut pada lagu yang sama.
-   * 2. Gagal 2x berturut-turut: lompat ke lagu berikutnya.
-   * 3. Jika 5 lagu berturut-turut gagal: berhenti total (infinite loop guard).
-   */
   handleStreamError(errorCode: string, errorMessage: string): void {
     const currentTrack = this.queue[this.currentIndex];
     if (!currentTrack) return;
 
     if (this.retryCount < 2) {
-      // Coba ambil ulang stream secara otomatis (retry)
       this.retryCount += 1;
       this.status = 'loading';
       this.notifyStateChange();
@@ -275,7 +299,6 @@ export class PlayerStateMachine {
       return;
     }
 
-    // Gagal 2 kali berturut-turut pada trek ini
     this.consecutiveSkips += 1;
     this.retryCount = 0;
 
@@ -284,7 +307,6 @@ export class PlayerStateMachine {
       message: `Gagal memutar "${currentTrack.title}". Melompat ke trek berikutnya...`,
     });
 
-    // Guard: Maksimal 5 lompatan berturut-turut
     if (this.consecutiveSkips >= 5) {
       this.status = 'error';
       this.error = {
@@ -295,9 +317,10 @@ export class PlayerStateMachine {
       return;
     }
 
-    // Lompat ke trek berikutnya
     if (this.currentIndex < this.queue.length - 1) {
       this.playIndex(this.currentIndex + 1);
+    } else if (this.repeatMode === 'all' && this.queue.length > 0) {
+      this.playIndex(0);
     } else {
       this.status = 'idle';
       this.notifyStateChange();
@@ -314,6 +337,180 @@ export class PlayerStateMachine {
 
   toggleMute(): void {
     this.isMuted = !this.isMuted;
+    this.notifyStateChange();
+  }
+
+  // =========================================================================
+  // Fitur M2.2: Repeat (off | all | one)
+  // =========================================================================
+  cycleRepeatMode(): RepeatMode {
+    if (this.repeatMode === 'off') {
+      this.repeatMode = 'all';
+    } else if (this.repeatMode === 'all') {
+      this.repeatMode = 'one';
+    } else {
+      this.repeatMode = 'off';
+    }
+    this.notifyStateChange();
+    return this.repeatMode;
+  }
+
+  setRepeatMode(mode: RepeatMode): void {
+    this.repeatMode = mode;
+    this.notifyStateChange();
+  }
+
+  // =========================================================================
+  // Fitur M2.2: Shuffle (Acak)
+  // =========================================================================
+  toggleShuffle(): boolean {
+    this.setShuffle(!this.isShuffled);
+    return this.isShuffled;
+  }
+
+  setShuffle(enabled: boolean): void {
+    if (this.isShuffled === enabled) return;
+    this.isShuffled = enabled;
+
+    const currentTrack = this.queue[this.currentIndex];
+
+    if (enabled) {
+      // 1. Acak antrean dengan Fisher-Yates
+      // Lagu yang sedang diputar (currentTrack) TIDAK ikut diacak
+      if (this.queue.length <= 1) {
+        this.notifyStateChange();
+        return;
+      }
+
+      const others = this.queue.filter((_, idx) => idx !== this.currentIndex);
+
+      // Fisher-Yates shuffle
+      for (let i = others.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [others[i], others[j]] = [others[j], others[i]];
+      }
+
+      // Pastikan tidak ada dua lagu yang sama persis berdampingan jika ada duplikat
+      for (let i = 0; i < others.length - 1; i++) {
+        if (others[i].id === others[i + 1].id) {
+          // Tukar dengan elemen lain yang berbeda
+          const swapIdx = others.findIndex((t, idx) => idx > i + 1 && t.id !== others[i].id);
+          if (swapIdx !== -1) {
+            [others[i + 1], others[swapIdx]] = [others[swapIdx], others[i + 1]];
+          }
+        }
+      }
+
+      // Pertahankan currentTrack di posisinya atau di awal
+      if (currentTrack) {
+        this.queue = [currentTrack, ...others];
+        this.currentIndex = 0;
+      } else {
+        this.queue = others;
+      }
+    } else {
+      // 2. Matikan acak: pulihkan urutan semula berdasarkan originalPosition
+      this.queue = [...this.originalQueue];
+      if (currentTrack) {
+        const foundIdx = this.queue.findIndex(
+          (t) =>
+            t.id === currentTrack.id &&
+            (t.originalPosition === currentTrack.originalPosition || t.title === currentTrack.title)
+        );
+        this.currentIndex = foundIdx >= 0 ? foundIdx : 0;
+      }
+    }
+
+    this.notifyStateChange();
+  }
+
+  // =========================================================================
+  // Fitur M2.2: Manipulasi Antrean (Queue Manipulation)
+  // =========================================================================
+  playNext(track: Track): void {
+    const nextOriginalPos =
+      this.originalQueue.reduce((max, t) => Math.max(max, t.originalPosition ?? 0), 0) + 1;
+
+    const item: PlayerTrackItem = {
+      ...track,
+      originalPosition: nextOriginalPos,
+    };
+
+    const insertIdx = this.currentIndex >= 0 ? this.currentIndex + 1 : 0;
+    this.queue.splice(insertIdx, 0, item);
+    this.originalQueue.push(item);
+
+    this.notifyStateChange();
+  }
+
+  addToQueue(track: Track): void {
+    const nextOriginalPos =
+      this.originalQueue.reduce((max, t) => Math.max(max, t.originalPosition ?? 0), 0) + 1;
+
+    const item: PlayerTrackItem = {
+      ...track,
+      originalPosition: nextOriginalPos,
+    };
+
+    this.queue.push(item);
+    this.originalQueue.push(item);
+
+    this.notifyStateChange();
+  }
+
+  removeFromQueue(index: number): void {
+    if (index < 0 || index >= this.queue.length) return;
+
+    const removed = this.queue.splice(index, 1)[0];
+    const origIdx = this.originalQueue.findIndex(
+      (t) => t.id === removed.id && t.originalPosition === removed.originalPosition
+    );
+    if (origIdx >= 0) {
+      this.originalQueue.splice(origIdx, 1);
+    }
+
+    if (this.queue.length === 0) {
+      this.currentIndex = -1;
+      this.status = 'idle';
+      this.positionSec = 0;
+      this.durationSec = 0;
+    } else if (index < this.currentIndex) {
+      this.currentIndex -= 1;
+    } else if (index === this.currentIndex) {
+      if (this.currentIndex >= this.queue.length) {
+        this.currentIndex = this.queue.length - 1;
+      }
+      if (this.status === 'playing' || this.status === 'loading') {
+        this.playIndex(this.currentIndex);
+        return;
+      }
+    }
+
+    this.notifyStateChange();
+  }
+
+  reorderQueue(fromIndex: number, toIndex: number): void {
+    if (
+      fromIndex < 0 ||
+      fromIndex >= this.queue.length ||
+      toIndex < 0 ||
+      toIndex >= this.queue.length ||
+      fromIndex === toIndex
+    ) {
+      return;
+    }
+
+    const [moved] = this.queue.splice(fromIndex, 1);
+    this.queue.splice(toIndex, 0, moved);
+
+    if (this.currentIndex === fromIndex) {
+      this.currentIndex = toIndex;
+    } else if (fromIndex < this.currentIndex && toIndex >= this.currentIndex) {
+      this.currentIndex -= 1;
+    } else if (fromIndex > this.currentIndex && toIndex <= this.currentIndex) {
+      this.currentIndex += 1;
+    }
+
     this.notifyStateChange();
   }
 }

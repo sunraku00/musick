@@ -224,4 +224,169 @@ describe('PlayerStateMachine Unit Tests', () => {
 
     expect(sm.getState().consecutiveSkips).toBe(0);
   });
+
+  describe('Fitur M2.2: Repeat (off, all, one)', () => {
+    it('harus berganti mode repeat: off -> all -> one -> off', () => {
+      const sm = new PlayerStateMachine();
+      expect(sm.getState().repeatMode).toBe('off');
+
+      sm.cycleRepeatMode();
+      expect(sm.getState().repeatMode).toBe('all');
+
+      sm.cycleRepeatMode();
+      expect(sm.getState().repeatMode).toBe('one');
+
+      sm.cycleRepeatMode();
+      expect(sm.getState().repeatMode).toBe('off');
+    });
+
+    it('repeat all: harus melompat kembali ke track pertama setelah track terakhir selesai', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks.slice(0, 2), 1); // Antrean 2 lagu, mulai di lagu ke-2 (terakhir)
+      sm.setRepeatMode('all');
+      sm.onStreamResolved();
+
+      expect(sm.getState().currentIndex).toBe(1);
+
+      // Lagu terakhir selesai -> panggil next() / handleTrackEnded()
+      sm.handleTrackEnded();
+
+      expect(sm.getState().currentIndex).toBe(0);
+      expect(sm.getState().currentTrack?.title).toBe('Lagu Pertama');
+      expect(sm.getState().status).toBe('loading');
+    });
+
+    it('repeat one: harus memutar ulang lagu yang sama dari detik 0 saat lagu selesai', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 1);
+      sm.setRepeatMode('one');
+      sm.onStreamResolved();
+
+      sm.handleTrackEnded();
+
+      expect(sm.getState().currentIndex).toBe(1);
+      expect(sm.getState().currentTrack?.title).toBe('Lagu Kedua');
+      expect(sm.getState().status).toBe('loading');
+    });
+
+    it('repeat one tidak boleh membuat infinite loop saat stream rusak (harus skip dan patuhi loop guard)', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 0);
+      sm.setRepeatMode('one');
+      sm.onStreamResolved();
+
+      // Coba 3x error pada lagu 1
+      sm.handleStreamError('NETWORK', 'gagal');
+      sm.handleStreamError('NETWORK', 'gagal');
+      sm.handleStreamError('NETWORK', 'gagal');
+
+      // Walau repeat one, lagu rusak harus dilewati ke lagu berikutnya (indeks 1)
+      expect(sm.getState().currentIndex).toBe(1);
+      expect(sm.getState().consecutiveSkips).toBe(1);
+    });
+  });
+
+  describe('Fitur M2.2: Shuffle (Acak)', () => {
+    it('menyalakan acak tidak boleh mengacak atau menghentikan lagu yang sedang diputar', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 2); // Mulai di 'Lagu Ketiga'
+      sm.onStreamResolved();
+
+      const currentBefore = sm.getState().currentTrack;
+      expect(currentBefore?.title).toBe('Lagu Ketiga');
+
+      sm.toggleShuffle();
+
+      const stateAfter = sm.getState();
+      expect(stateAfter.isShuffled).toBe(true);
+      expect(stateAfter.currentTrack?.id).toBe(currentBefore?.id);
+      expect(stateAfter.currentTrack?.title).toBe('Lagu Ketiga');
+    });
+
+    it('mematikan acak harus mengembalikan urutan antrean ke posisi awal (original_position)', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 1); // Lagu Kedua
+      sm.onStreamResolved();
+
+      sm.toggleShuffle();
+      expect(sm.getState().isShuffled).toBe(true);
+
+      // Matikan acak
+      sm.toggleShuffle();
+      expect(sm.getState().isShuffled).toBe(false);
+
+      const restoredTitles = sm.getState().queue.map((t) => t.title);
+      expect(restoredTitles).toEqual(mockTracks.map((t) => t.title));
+      expect(sm.getState().currentTrack?.title).toBe('Lagu Kedua');
+      expect(sm.getState().currentIndex).toBe(1);
+    });
+  });
+
+  describe('Fitur M2.2: Manipulasi Antrean (Queue)', () => {
+    it('playNext harus menyisipkan lagu tepat di setelah lagu yang sedang diputar', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks.slice(0, 3), 0); // t1, t2, t3. current=0 (t1)
+
+      const newTrack: Track = {
+        id: 'mock:new',
+        source: 'mock',
+        sourceId: 'new',
+        title: 'Lagu Sisipan',
+        artists: [{ id: 'mock:a', name: 'Artis' }],
+      };
+
+      sm.playNext(newTrack);
+
+      const queue = sm.getState().queue;
+      expect(queue.length).toBe(4);
+      expect(queue[0].title).toBe('Lagu Pertama');
+      expect(queue[1].title).toBe('Lagu Sisipan');
+      expect(queue[2].title).toBe('Lagu Kedua');
+      expect(sm.getState().currentIndex).toBe(0);
+    });
+
+    it('addToQueue harus menambahkan lagu ke ujung antrean', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks.slice(0, 2), 0);
+
+      const endTrack: Track = {
+        id: 'mock:end',
+        source: 'mock',
+        sourceId: 'end',
+        title: 'Lagu Ujung',
+        artists: [{ id: 'mock:a', name: 'Artis' }],
+      };
+
+      sm.addToQueue(endTrack);
+
+      const queue = sm.getState().queue;
+      expect(queue.length).toBe(3);
+      expect(queue[2].title).toBe('Lagu Ujung');
+    });
+
+    it('removeFromQueue harus menghapus lagu pada indeks tertentu dan menyesuaikan currentIndex', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks.slice(0, 4), 2); // t1, t2, t3, t4. current=2 (t3)
+
+      // Hapus t1 (indeks 0, sebelum current)
+      sm.removeFromQueue(0);
+
+      expect(sm.getState().queue.length).toBe(3);
+      expect(sm.getState().currentIndex).toBe(1); // Geser ke kiri karena indeks 0 dihapus
+      expect(sm.getState().currentTrack?.title).toBe('Lagu Ketiga');
+    });
+
+    it('reorderQueue harus memindahkan lagu dan mempertahankan lagu yang sedang diputar', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks.slice(0, 4), 1); // t1, t2, t3, t4. current=1 (t2)
+
+      // Geser t4 (indeks 3) ke posisi 0
+      sm.reorderQueue(3, 0);
+
+      const titles = sm.getState().queue.map((t) => t.title);
+      expect(titles).toEqual(['Lagu Keempat', 'Lagu Pertama', 'Lagu Kedua', 'Lagu Ketiga']);
+      expect(sm.getState().currentTrack?.title).toBe('Lagu Kedua');
+      expect(sm.getState().currentIndex).toBe(2); // t2 sekarang di indeks 2
+    });
+  });
 });

@@ -1,7 +1,7 @@
 {
   "name": "musiiiicccck",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Aplikasi Pemutar Musik Windows Ringan dan Mandiri",
   "author": "Musick Team",
   "main": "dist/main/index.js",
@@ -15,6 +15,7 @@
     "test:contract": "vitest run tests/contract",
     "test:unit": "vitest run tests/unit",
     "test:live": "vitest run tests/live",
+    "test:e2e": "python scripts/verify_m2_2_ui_e2e.py",
     "lint": "oxlint",
     "preview": "vite preview"
   },

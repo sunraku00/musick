@@ -19,9 +19,11 @@ interface TrackRowItemProps {
   onPlay: () => void;
   onAddToPlaylist: () => void;
   onToggleLike: () => void;
+  onPlayNext?: () => void;
+  onAddToQueue?: () => void;
 }
 
-const TrackRowItem = React.memo<TrackRowItemProps>(({ track, idx, isCurrent, isLoading, isLiked, onPlay, onAddToPlaylist, onToggleLike }) => {
+const TrackRowItem = React.memo<TrackRowItemProps>(({ track, idx, isCurrent, isLoading, isLiked, onPlay, onAddToPlaylist, onToggleLike, onPlayNext, onAddToQueue }) => {
   return (
     <div
       className="track-row-item"
@@ -125,6 +127,52 @@ const TrackRowItem = React.memo<TrackRowItemProps>(({ track, idx, isCurrent, isL
           {isLiked ? '❤️' : '🤍'}
         </button>
 
+        {onPlayNext && (
+          <button
+            className="btn-play-next"
+            title="Putar Berikutnya"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPlayNext();
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '13px',
+              color: '#888888',
+              cursor: 'pointer',
+              padding: '4px',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
+          >
+            ⏭
+          </button>
+        )}
+
+        {onAddToQueue && (
+          <button
+            className="btn-add-to-queue"
+            title="Tambah ke Antrean"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddToQueue();
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '13px',
+              color: '#888888',
+              cursor: 'pointer',
+              padding: '4px',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
+          >
+            📑
+          </button>
+        )}
+
         <button
           className="btn-add-to-playlist"
           title="Tambah ke Playlist"
@@ -155,7 +203,7 @@ const TrackRowItem = React.memo<TrackRowItemProps>(({ track, idx, isCurrent, isL
 
 export const SearchPage: React.FC = () => {
   const { searchQuery, setSearchQuery, navigateToArtist, navigateToAlbum } = useNavigation();
-  const { setQueue, state: playerState, showToast } = usePlayer();
+  const { setQueue, state: playerState, showToast, playNext, addToQueue } = usePlayer();
   const { isLiked, toggleLike } = useLibrary();
 
   const [inputVal, setInputVal] = useState<string>(searchQuery);
@@ -496,6 +544,8 @@ export const SearchPage: React.FC = () => {
                     onPlay={() => handleTrackClick(track, idx)}
                     onAddToPlaylist={() => setModalTrack(track)}
                     onToggleLike={() => toggleLike(track)}
+                    onPlayNext={() => playNext(track)}
+                    onAddToQueue={() => addToQueue(track)}
                   />
                 ))}
               </div>

@@ -277,6 +277,26 @@ export function registerIpcHandlers(
     broadcastLibrary({ type: 'playlist_tracks_changed', playlistId });
   });
 
+  handleIpc(IPC_CHANNELS.DB_REORDER_QUEUE, async (fromIndex: number, toIndex: number) => {
+    if (!dbService) throw new Error('Database tidak tersedia');
+    dbService.reorderQueue(fromIndex, toIndex);
+  });
+
+  handleIpc(
+    IPC_CHANNELS.DB_CREATE_PLAYLIST_WITH_TRACK,
+    async (name: string, description: string | undefined, track: Track) => {
+      if (!dbService) throw new Error('Database tidak tersedia');
+      const res = dbService.createPlaylistWithTrack(name, description, track);
+      broadcastLibrary({ type: 'playlist_created', playlist: res.playlist });
+      broadcastLibrary({
+        type: 'playlist_tracks_changed',
+        playlistId: res.playlist.id,
+        trackCount: 1,
+      });
+      return res;
+    }
+  );
+
   handleIpc(IPC_CHANNELS.DB_DELETE_PLAYLIST, async (playlistId: number) => {
     if (!dbService) return;
     dbService.deletePlaylist(playlistId);

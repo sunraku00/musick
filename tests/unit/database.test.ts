@@ -190,4 +190,69 @@ describe('DatabaseService (node:sqlite) Hardening & Tests', () => {
     const afterBytes = readAllBytes();
     expect(afterBytes.includes(secretTitle)).toBe(false);
   });
+
+  describe('Fitur M2.2: Queue Persistence, Reorder Atomic Transaction & Rollback', () => {
+    it('dapat menyimpan dan memulihkan antrean dengan original_position', () => {
+      const queueTracks = [
+        { ...mockTrack, id: 'ytmusic:t1', title: 'Lagu 1', originalPosition: 0 },
+        { ...mockTrack, id: 'ytmusic:t2', title: 'Lagu 2', originalPosition: 1 },
+        { ...mockTrack, id: 'ytmusic:t3', title: 'Lagu 3', originalPosition: 2 },
+      ];
+
+      dbService.saveQueue(queueTracks);
+
+      const loaded = dbService.getQueue();
+      expect(loaded).toHaveLength(3);
+      expect(loaded[0].id).toBe('ytmusic:t1');
+      expect((loaded[0] as any).originalPosition).toBe(0);
+      expect(loaded[1].id).toBe('ytmusic:t2');
+      expect((loaded[1] as any).originalPosition).toBe(1);
+    });
+
+    it('dapat melakukan reorder antrean secara atomik dalam satu transaksi', () => {
+      const queueTracks = [
+        { ...mockTrack, id: 'ytmusic:t1', title: 'Lagu 1', originalPosition: 0 },
+        { ...mockTrack, id: 'ytmusic:t2', title: 'Lagu 2', originalPosition: 1 },
+        { ...mockTrack, id: 'ytmusic:t3', title: 'Lagu 3', originalPosition: 2 },
+      ];
+      dbService.saveQueue(queueTracks);
+
+      // Geser index 2 (Lagu 3) ke posisi 0
+      dbService.reorderQueue(2, 0);
+
+      const loaded = dbService.getQueue();
+      expect(loaded.map((t) => t.title)).toEqual(['Lagu 3', 'Lagu 1', 'Lagu 2']);
+    });
+
+    it('reorder harus rollback jika terjadi kegagalan di tengah transaksi (tidak ada data korup)', () => {
+      const queueTracks = [
+        { ...mockTrack, id: 'ytmusic:t1', title: 'Lagu 1', originalPosition: 0 },
+        { ...mockTrack, id: 'ytmusic:t2', title: 'Lagu 2', originalPosition: 1 },
+        { ...mockTrack, id: 'ytmusic:t3', title: 'Lagu 3', originalPosition: 2 },
+      ];
+      dbService.saveQueue(queueTracks);
+
+      // Coba reorder dengan indeks invalid di luar batas (harus melempar error dan tidak mengubah DB)
+      expect(() => {
+        dbService.reorderQueue(5, 0);
+      }).toThrow();
+
+      // Antrean awal harus tetap utuh 100%
+      const loaded = dbService.getQueue();
+      expect(loaded.map((t) => t.title)).toEqual(['Lagu 1', 'Lagu 2', 'Lagu 3']);
+    });
+
+    it('dapat membuat playlist dan menambahkan lagu dalam satu transaksi atomik (createPlaylistWithTrack)', () => {
+      const res = dbService.createPlaylistWithTrack('Playlist Instan', 'Deskripsi', mockTrack);
+      expect(res.playlist.name).toBe('Playlist Instan');
+      expect(res.playlist.trackCount).toBe(1);
+      expect(res.playlistTrackId).toBeGreaterThan(0);
+
+      // Periksa via getPlaylist
+      const details = dbService.getPlaylist(res.playlist.id);
+      expect(details).not.toBeNull();
+      expect(details?.tracks).toHaveLength(1);
+      expect(details?.tracks[0].title).toBe(mockTrack.title);
+    });
+  });
 });
