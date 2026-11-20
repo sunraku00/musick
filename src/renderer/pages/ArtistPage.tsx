@@ -166,6 +166,7 @@ export const ArtistPage: React.FC = () => {
               return (
                 <div
                   key={track.id || idx}
+                  className="track-row artist-track-row"
                   onClick={() => handleTrackClick(track as Track, idx)}
                   style={{
                     display: 'flex',

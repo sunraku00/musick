@@ -70,6 +70,7 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
             <div
               key={track.id || index}
               data-track-row={track.id}
+              className="track-row album-track-row"
               onClick={() => onTrackClick(track, index)}
               style={{
                 position: 'absolute',

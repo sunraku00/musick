@@ -326,25 +326,26 @@ async def main():
         # ENTRY POINT 3: AlbumPage
         # -------------------------------------------------------------
         print("\n--- LANGKAH 4: Entry Point 3 - Tambah lagu dari AlbumPage ---")
-        # Cari album di hasil pencarian dan klik
+        # Kembali ke SearchPage jika belum
         req_id += 1
-        has_album_section = await cdp_wait_for(ws, "#section-albums", req_id, timeout_sec=3.0)
-        if has_album_section:
-            req_id += 1
-            await cdp_eval(ws, """
-                (() => {
-                    const albumCard = document.querySelector('#section-albums div > div');
-                    if (albumCard) albumCard.click();
-                })()
-            """, req_id)
-        else:
-            # Navigasi langsung via mock album
-            req_id += 1
-            await cdp_eval(ws, "window.musicApi.getAlbum ? true : false", req_id)
+        await cdp_click(ws, "#nav-search", req_id)
+        req_id += 1
+        await cdp_wait_for(ws, ".search-album-card", req_id, timeout_sec=8.0)
 
-        # Tunggu AlbumPage atau trek album muncul
+        # Klik album card
         req_id += 1
-        await cdp_wait_for(ws, ".btn-add-to-playlist", req_id, timeout_sec=5.0)
+        await cdp_eval(ws, """
+            (() => {
+                const albumCard = document.querySelector('.search-album-card');
+                if (albumCard) albumCard.click();
+            })()
+        """, req_id)
+
+        # Tunggu AlbumPage dan trek album muncul
+        req_id += 1
+        await cdp_wait_for(ws, "#album-title", req_id, timeout_sec=10.0)
+        req_id += 1
+        await cdp_wait_for(ws, ".album-track-row .btn-add-to-playlist", req_id, timeout_sec=10.0)
         await asyncio.sleep(0.5)
 
         print("[*] Mengklik tombol ➕ pada trek di AlbumPage...")
@@ -352,8 +353,8 @@ async def main():
         req_id += 1
         await cdp_eval(ws, """
             (() => {
-                const btn = document.querySelectorAll('.btn-add-to-playlist')[0];
-                btn.click();
+                const btn = document.querySelector('.album-track-row .btn-add-to-playlist');
+                if (btn) btn.click();
             })()
         """, req_id)
 
@@ -391,29 +392,29 @@ async def main():
         req_id += 1
         await cdp_click(ws, "#nav-search", req_id)
         req_id += 1
-        await cdp_wait_for(ws, "#section-artists", req_id, timeout_sec=4.0)
+        await cdp_wait_for(ws, ".search-artist-card", req_id, timeout_sec=8.0)
 
         req_id += 1
         await cdp_eval(ws, """
             (() => {
-                const artCard = document.querySelector('#section-artists div > div');
+                const artCard = document.querySelector('.search-artist-card');
                 if (artCard) artCard.click();
             })()
         """, req_id)
 
         # Tunggu ArtistPage muncul
         req_id += 1
-        await cdp_wait_for(ws, "#artist-title", req_id, timeout_sec=5.0)
+        await cdp_wait_for(ws, "#artist-title", req_id, timeout_sec=10.0)
         req_id += 1
-        await cdp_wait_for(ws, ".btn-add-to-playlist", req_id, timeout_sec=5.0)
+        await cdp_wait_for(ws, ".artist-track-row .btn-add-to-playlist", req_id, timeout_sec=10.0)
         await asyncio.sleep(0.5)
 
         print("[*] Mengklik tombol ➕ pada trek lagu populer di ArtistPage...")
         req_id += 1
         await cdp_eval(ws, """
             (() => {
-                const btn = document.querySelectorAll('.btn-add-to-playlist')[0];
-                btn.click();
+                const btn = document.querySelector('.artist-track-row .btn-add-to-playlist');
+                if (btn) btn.click();
             })()
         """, req_id)
 

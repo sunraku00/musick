@@ -512,6 +512,7 @@ export const SearchPage: React.FC = () => {
                 {(activeTab === 'all' ? results.artists.slice(0, 6) : results.artists).map((artist) => (
                   <div
                     key={artist.id}
+                    className="search-artist-card"
                     onClick={() => navigateToArtist(artist.id)}
                     style={{
                       backgroundColor: '#181818',
@@ -577,6 +578,7 @@ export const SearchPage: React.FC = () => {
                 {(activeTab === 'all' ? results.albums.slice(0, 6) : results.albums).map((album) => (
                   <div
                     key={album.id}
+                    className="search-album-card"
                     onClick={() => navigateToAlbum(album.id)}
                     style={{
                       backgroundColor: '#181818',
