@@ -3,6 +3,7 @@ import { ID_STRINGS } from '../../shared/i18n/id';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { RestorePreviewModal, type RestoreSummary } from '../components/RestorePreviewModal';
 import { useToast } from '../contexts/ToastContext';
+import logoImg from '../assets/logo.png';
 
 export const SettingsPage: React.FC = () => {
   const { showToast } = useToast();
@@ -429,7 +430,14 @@ export const SettingsPage: React.FC = () => {
           )}
         </div>
 
-        <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #282828', fontSize: '12px', color: '#777777', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #282828', fontSize: '12px', color: '#777777', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px' }}>
+            <img src={logoImg} alt="Musick Logo" id="about-app-logo" style={{ width: '48px', height: '48px', borderRadius: '10px', objectFit: 'cover' }} />
+            <div>
+              <div style={{ fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>Musick</div>
+              <div style={{ fontSize: '12px', color: '#b3b3b3' }}>Aplikasi Pemutar Musik Windows Ringan dan Mandiri</div>
+            </div>
+          </div>
           <div id="app-version-info">Musick v{appInfo.version} ({appInfo.commitHash}) • Desktop Windows 64-bit • Dibangun dengan Electron + React</div>
           <div id="app-userdata-path" style={{ color: '#888888' }}>
             Lokasi data: {appInfo.userDataPath || 'Memuat...'}

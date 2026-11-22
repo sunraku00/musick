@@ -145,7 +145,7 @@ export function registerIpcHandlers(
     try {
       ver = app.getVersion();
     } catch {
-      ver = '0.2.11';
+      ver = '0.2.12';
     }
     let dataPath = '';
     try {

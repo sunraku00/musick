@@ -74,8 +74,13 @@ function getPowerSaveBlockerStatus(): { active: boolean; blockerId: number | nul
 }
 
 function createWindow(): void {
+  const iconPath = path.join(__dirname, '../../build/icon.ico');
+  const fallbackIcon = path.join(__dirname, '../renderer/assets/logo.png');
+  const windowIcon = fs.existsSync(iconPath) ? iconPath : (fs.existsSync(fallbackIcon) ? fallbackIcon : undefined);
+
   mainWindow = new BrowserWindow({
     title: 'Musick',
+    icon: windowIcon,
     width: 1024,
     height: 700,
     minWidth: 800,

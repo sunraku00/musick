@@ -3,12 +3,13 @@ import { useNavigation, type PageId } from '../contexts/NavigationContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import { ID_STRINGS } from '../../shared/i18n/id';
 import { CreatePlaylistModal } from './PlaylistModal';
+import logoImg from '../assets/logo.png';
 
 export const Sidebar: React.FC = () => {
   const { currentPage, navigateTo, selectedPlaylistId, navigateToPlaylist } = useNavigation();
   const { playlists, likedTracks } = useLibrary();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [appVersion, setAppVersion] = useState('0.2.8');
+  const [appVersion, setAppVersion] = useState('0.2.12');
 
   useEffect(() => {
     if (window.musicApi?.getAppInfo) {
@@ -40,20 +41,16 @@ export const Sidebar: React.FC = () => {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '24px', paddingLeft: '8px' }}>
-        <div
+        <img
+          src={logoImg}
+          alt="Musick Logo"
           style={{
             width: '36px',
             height: '36px',
-            borderRadius: '50%',
-            backgroundColor: '#1db954',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '20px',
+            borderRadius: '8px',
+            objectFit: 'cover',
           }}
-        >
-          🎵
-        </div>
+        />
         <div>
           <h1 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0, color: '#ffffff' }}>
             {ID_STRINGS.app.title}

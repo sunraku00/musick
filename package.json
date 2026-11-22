@@ -1,7 +1,7 @@
 {
   "name": "musiiiicccck",
   "private": true,
-  "version": "0.2.11",
+  "version": "0.2.12",
   "description": "Aplikasi Pemutar Musik Windows Ringan dan Mandiri",
   "author": "Musick Team",
   "main": "dist/main/index.js",
@@ -46,6 +46,7 @@
       }
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",

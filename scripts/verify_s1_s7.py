@@ -478,15 +478,19 @@ async def run_scenario_s5():
         await cdp_click(ws, "#nav-search")
         await asyncio.sleep(0.5)
         await cdp_set_input(ws, "#input-search", "sheila on 7")
-        await asyncio.sleep(2.5)
         
-        first_track = await cdp_eval(ws, """(() => {
-            const rows = document.querySelectorAll('.track-row-item');
-            if (rows.length === 0) return null;
-            const title = rows[0].querySelector('span[style*="ellipsis"]')?.innerText || rows[0].innerText.split('\\n')[0];
-            rows[0].click();
-            return title;
-        })()""")
+        first_track = None
+        for _ in range(20):
+            await asyncio.sleep(0.5)
+            first_track = await cdp_eval(ws, """(() => {
+                const rows = document.querySelectorAll('.track-row-item');
+                if (rows.length === 0) return null;
+                const title = rows[0].querySelector('span[style*="ellipsis"]')?.innerText || rows[0].innerText.split('\\n')[0];
+                rows[0].click();
+                return title;
+            })()""")
+            if first_track:
+                break
         print(f"Klik lagu pertama oleh pengguna: '{first_track}'")
         assert first_track, "Tidak ada trek hasil pencarian"
         
