@@ -3,7 +3,8 @@ export type MusicSourceErrorCode =
   | 'UNAVAILABLE'
   | 'RATE_LIMITED'
   | 'SOURCE_CHANGED'
-  | 'BLOCKED';
+  | 'BLOCKED'
+  | 'SUPERSEDED';
 
 export interface MusicSourceErrorPayload {
   name: 'MusicSourceError';

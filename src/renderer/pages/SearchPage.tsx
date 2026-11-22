@@ -233,15 +233,25 @@ export const SearchPage: React.FC = () => {
 
       const { result, isLatest } = await coordinator.search(trimmed, (q) => api.search(q));
 
-      if (isLatest && result) {
-        setResults(result);
+      if (isLatest) {
+        if (result) {
+          setResults(result);
+        }
         setIsLoading(false);
       }
     } catch (err: any) {
-      if (err?.code === 'SUPERSEDED' || err?.message?.includes('SUPERSEDED')) {
+      setIsLoading(false);
+      const isSuperseded =
+        err?.code === 'SUPERSEDED' ||
+        err?.name === 'SUPERSEDED' ||
+        String(err?.message || '').toLowerCase().includes('superseded') ||
+        String(err?.message || '').toLowerCase().includes('dibatalkan') ||
+        String(err?.message || '').toLowerCase().includes('digantikan');
+
+      if (isSuperseded) {
         return;
       }
-      setIsLoading(false);
+
       let userMsg = ID_STRINGS.errors.generic;
 
       if (err instanceof MusicSourceError) {

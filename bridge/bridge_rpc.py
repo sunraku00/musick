@@ -9,7 +9,6 @@ import json
 import re
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 from ytmusicapi import YTMusic
 import yt_dlp
 
@@ -56,7 +55,7 @@ def get_ydl():
             'no_cookies': True,
             'extractor_args': {
                 'youtube': {
-                    'player_client': ['android_music']
+                    'player_client': ['android']
                 }
             }
         }
@@ -247,6 +246,10 @@ def handle_resolve(params):
         raise ValueError('Parameter sourceId diperlukan')
     if ':' in source_id:
         source_id = source_id.split(':', 1)[1]
+
+    # Validasi cepat: ID video YouTube selalu terdiri dari tepat 11 karakter [a-zA-Z0-9_-]
+    if not re.match(r'^[a-zA-Z0-9_-]{11}$', source_id):
+        raise LookupError(f"ID trek '{source_id}' bukan format video YouTube yang valid")
 
     ydl = get_ydl()
     watch_url = f"https://www.youtube.com/watch?v={source_id}"
@@ -445,8 +448,49 @@ def handle_album(params):
     }
 
 
+def write_response(data):
+    sys.stdout.write(json.dumps(data) + '\n')
+    sys.stdout.flush()
+
+
+def process_rpc_request(req):
+    req_id = req.get('id')
+    method = req.get('method')
+    params = req.get('params', {})
+
+    try:
+        if method == 'health':
+            res = {'status': 'ok', 'service': 'ytmusic-rpc'}
+        elif method == 'search':
+            res = handle_search(params)
+        elif method == 'track':
+            res = handle_track(params)
+        elif method == 'artist':
+            res = handle_artist(params)
+        elif method == 'album':
+            res = handle_album(params)
+        elif method == 'resolve':
+            res = handle_resolve(params)
+        else:
+            raise NotImplementedError(f"Metode {method} tidak didukung")
+
+        write_response({'id': req_id, 'result': res})
+
+    except LookupError as e:
+        write_response({'id': req_id, 'error': {'code': 'UNAVAILABLE', 'message': str(e)}})
+    except Exception as e:
+        err_msg = str(e)
+        if any(k in err_msg.lower() for k in ["sign in to confirm", "bot", "captcha", "blocked", "blokir"]):
+            code = 'BLOCKED'
+            clean_msg = "Akses dibatasi oleh sumber musik (deteksi bot/jaringan). Silakan coba beberapa saat lagi."
+            write_response({'id': req_id, 'error': {'code': code, 'message': clean_msg}})
+        elif '429' in err_msg or 'too many requests' in err_msg.lower():
+            write_response({'id': req_id, 'error': {'code': 'RATE_LIMITED', 'message': err_msg}})
+        else:
+            write_response({'id': req_id, 'error': {'code': 'NETWORK', 'message': err_msg}})
+
+
 def main():
-    # Loop pembacaan baris stdin
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -455,54 +499,10 @@ def main():
         try:
             req = json.loads(line)
         except Exception as e:
-            # Format JSON invalid
-            err_resp = {'id': None, 'error': {'code': 'NETWORK', 'message': f"Invalid JSON: {str(e)}"}}
-            sys.stdout.write(json.dumps(err_resp) + '\n')
-            sys.stdout.flush()
+            write_response({'id': None, 'error': {'code': 'NETWORK', 'message': f"Invalid JSON: {str(e)}"}})
             continue
 
-        req_id = req.get('id')
-        method = req.get('method')
-        params = req.get('params', {})
-
-        try:
-            if method == 'health':
-                res = {'status': 'ok', 'service': 'ytmusic-rpc'}
-            elif method == 'search':
-                res = handle_search(params)
-            elif method == 'track':
-                res = handle_track(params)
-            elif method == 'artist':
-                res = handle_artist(params)
-            elif method == 'album':
-                res = handle_album(params)
-            elif method == 'resolve':
-                res = handle_resolve(params)
-            else:
-                raise NotImplementedError(f"Metode {method} tidak didukung")
-
-            out = {'id': req_id, 'result': res}
-            sys.stdout.write(json.dumps(out) + '\n')
-            sys.stdout.flush()
-
-        except LookupError as e:
-            err_out = {'id': req_id, 'error': {'code': 'UNAVAILABLE', 'message': str(e)}}
-            sys.stdout.write(json.dumps(err_out) + '\n')
-            sys.stdout.flush()
-        except Exception as e:
-            err_msg = str(e)
-            if any(k in err_msg.lower() for k in ["sign in to confirm", "bot", "captcha", "blocked", "blokir"]):
-                code = 'BLOCKED'
-                clean_msg = "Akses dibatasi oleh sumber musik (deteksi bot/jaringan). Silakan coba beberapa saat lagi."
-                err_out = {'id': req_id, 'error': {'code': code, 'message': clean_msg}}
-            elif '429' in err_msg or 'too many requests' in err_msg.lower():
-                code = 'RATE_LIMITED'
-                err_out = {'id': req_id, 'error': {'code': code, 'message': err_msg}}
-            else:
-                code = 'NETWORK'
-                err_out = {'id': req_id, 'error': {'code': code, 'message': err_msg}}
-            sys.stdout.write(json.dumps(err_out) + '\n')
-            sys.stdout.flush()
+        process_rpc_request(req)
 
 
 if __name__ == '__main__':

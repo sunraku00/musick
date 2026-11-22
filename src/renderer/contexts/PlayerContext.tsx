@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
-import { PlayerStateMachine, type PlayerState, type RepeatMode } from '../../shared/playerStateMachine';
+import { PlayerStateMachine, isValidTrackForPlayback, type PlayerState, type RepeatMode } from '../../shared/playerStateMachine';
 import type { Track } from '../../shared/types';
 import { ID_STRINGS } from '../../shared/i18n/id';
 
@@ -48,6 +48,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stalledTimerRef = useRef<NodeJS.Timeout | null>(null);
   const activePlayRequestIdRef = useRef<number>(0);
+  const hasUserInteractedRef = useRef<boolean>(false);
 
   // Inisialisasi audio element sekali
   useEffect(() => {
@@ -91,6 +92,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     audio.addEventListener('stalled', handleStalled);
 
     audio.addEventListener('error', () => {
+      // Abaikan jika tidak ada src valid, src kosong, atau status sedang loading (menunggu resolve stream baru)
+      if (!audio.currentSrc || !audio.getAttribute('src') || machine.getState().status === 'loading') {
+        return;
+      }
       clearStalledTimer();
       const err = audio.error;
       const msg = err ? `MediaError code ${err.code}: ${err.message}` : 'Kesalahan pemutar audio';
@@ -121,6 +126,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             window.musicApi.dbGetSetting('repeat_mode'),
             window.musicApi.dbGetSetting('shuffle'),
           ]);
+
+          // Jangan pulihkan antrean jika pengguna sudah berinteraksi/memilih lagu lebih dulu (Latest-Wins)
+          if (hasUserInteractedRef.current || machine.getState().status !== 'idle' || machine.getState().queue.length > 0) {
+            console.log('[PlayerContext] Pemulihan antrean startup dilewati karena pengguna telah memilih lagu');
+            return;
+          }
 
           if (savedQueue && savedQueue.length > 0) {
             let targetIdx = 0;
@@ -251,6 +262,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   ]
                 : [],
             });
+            console.log(`[PlaybackTrace] Action=BAR_METADATA, title=${track.title}, artist=${track.artists.map((a) => a.name).join(', ')}`);
             navigator.mediaSession.playbackState = event.state.status === 'playing' ? 'playing' : 'paused';
           } else {
             navigator.mediaSession.metadata = null;
@@ -259,29 +271,54 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       } else if (event.type === 'NEED_RESOLVE') {
         activePlayRequestIdRef.current = event.playRequestId;
-        // Jeda dan bersihkan audio lama seketika (<100 ms) sebelum resolve dimulai
+        const videoId = event.track.sourceId || event.track.id;
+        console.log(`[PlaybackTrace] Action=REQUEST_RESOLVE, playRequestId=${event.playRequestId}, videoId=${videoId}, title=${event.track.title}`);
+
+        // Jeda dan bersihkan audio lama tanpa memicu error 4 (Empty src)
         if (audioRef.current) {
           audioRef.current.pause();
           if (event.startPositionSec === 0) {
-            audioRef.current.src = '';
+            audioRef.current.removeAttribute('src');
+            audioRef.current.load();
             audioRef.current.currentTime = 0;
           }
         }
+
+        // Jangan kirim trek ber-ID tidak valid ke bridge
+        if (!isValidTrackForPlayback(event.track)) {
+          console.warn('[PlayerContext] Trek diabaikan karena bukan ID video YouTube yang valid:', event.track.id);
+          machine.handleStreamError('UNAVAILABLE', 'ID lagu bukan format video YouTube yang valid');
+          return;
+        }
+
+        let warmingTimer: NodeJS.Timeout | null = null;
+        let timeoutHandle: NodeJS.Timeout | null = null;
 
         try {
           const api = window.musicApi;
           if (!api) throw new Error('API musicApi tidak tersedia');
 
-          let timeoutHandle: NodeJS.Timeout;
-          const resolvePromise = api.resolveStream(event.track.sourceId || event.track.id);
+          // Indikator start dingin: jika resolve butuh > 2.0 detik (bridge menyala)
+          warmingTimer = setTimeout(() => {
+            if (activePlayRequestIdRef.current === event.playRequestId && machine.getState().status === 'loading') {
+              console.log('[PlayerContext] Menyiapkan mesin musik...');
+              setToastMessage('Menyiapkan mesin musik...');
+            }
+          }, 2000);
+
+          const resolvePromise = api.resolveStream(videoId);
           const timeoutPromise = new Promise<never>((_, reject) => {
             timeoutHandle = setTimeout(() => {
-              reject(new Error('Waktu penyelesaian stream audio melebihi batas 8 detik'));
-            }, 8000);
+              const timeoutErr = new MusicSourceError('NETWORK', 'Waktu penyelesaian stream audio melebihi batas (15 detik)');
+              reject(timeoutErr);
+            }, 15000);
           });
 
           const stream = await Promise.race([resolvePromise, timeoutPromise]);
-          clearTimeout(timeoutHandle!);
+          if (timeoutHandle) clearTimeout(timeoutHandle);
+          if (warmingTimer) clearTimeout(warmingTimer);
+
+          console.log(`[PlaybackTrace] Action=RESOLVE_RESPONSE, playRequestId=${event.playRequestId}, videoId=${videoId}, streamUrl=${stream.url.slice(0, 60)}...`);
 
           // Latest-wins: jika pengguna sudah memilih lagu lain sebelum resolve ini selesai, buang!
           if (activePlayRequestIdRef.current !== event.playRequestId) {
@@ -290,6 +327,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           }
 
           if (audioRef.current) {
+            console.log(`[PlaybackTrace] Action=ATTACH_AUDIO, playRequestId=${event.playRequestId}, videoId=${videoId}`);
             audioRef.current.src = stream.url;
             audioRef.current.currentTime = event.startPositionSec || 0;
 
@@ -303,11 +341,18 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             machine.onStreamResolved(event.playRequestId);
           }
         } catch (err: any) {
+          if (timeoutHandle) clearTimeout(timeoutHandle);
+          if (warmingTimer) clearTimeout(warmingTimer);
+
           if (activePlayRequestIdRef.current !== event.playRequestId) {
             return;
           }
-          const code = err?.code || 'TIMEOUT';
-          const msg = err?.message || 'Gagal menyelesaikan alamat stream (melebihi 8 detik)';
+          if (err?.code === 'SUPERSEDED' || err?.message?.includes('SUPERSEDED') || err?.message?.includes('digantikan')) {
+            console.log(`[PlayerContext] Resolve #${event.playRequestId} dibatalkan karena digantikan (SUPERSEDED)`);
+            return;
+          }
+          const code = err?.code || (err?.message?.includes('15 detik') ? 'TIMEOUT' : 'NETWORK');
+          const msg = err?.message || 'Gagal menyelesaikan alamat stream audio';
           console.warn('[PlayerContext] Gagal resolve stream:', code, msg);
           machine.handleStreamError(code, msg);
         }
@@ -424,21 +469,42 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const value: PlayerContextValue = {
     state,
     toastMessage,
-    play: () => machine.play(),
+    play: () => {
+      hasUserInteractedRef.current = true;
+      machine.play();
+    },
     pause: () => machine.pause(),
-    togglePlay: () => machine.togglePlay(),
+    togglePlay: () => {
+      hasUserInteractedRef.current = true;
+      machine.togglePlay();
+    },
     seek: (pos: number) => machine.seek(pos),
     setVolume: (vol: number) => machine.setVolume(vol),
     toggleMute: () => machine.toggleMute(),
-    previous: () => machine.previous(),
-    next: () => machine.next(),
-    setQueue: (tracks: Track[], startIndex = 0) => machine.setQueue(tracks, startIndex),
+    previous: () => {
+      hasUserInteractedRef.current = true;
+      machine.previous();
+    },
+    next: () => {
+      hasUserInteractedRef.current = true;
+      machine.next();
+    },
+    setQueue: (tracks: Track[], startIndex = 0) => {
+      hasUserInteractedRef.current = true;
+      const target = tracks[startIndex];
+      if (target) {
+        console.log(`[PlaybackTrace] Action=CLICKED, videoId=${target.sourceId || target.id}, title=${target.title}`);
+      }
+      machine.setQueue(tracks, startIndex, 'user_click');
+    },
     playTrack: (track: Track, queueContext?: Track[]) => {
+      hasUserInteractedRef.current = true;
+      console.log(`[PlaybackTrace] Action=CLICKED, videoId=${track.sourceId || track.id}, title=${track.title}`);
       if (queueContext && queueContext.length > 0) {
         const idx = queueContext.findIndex((t) => t.id === track.id);
-        machine.setQueue(queueContext, idx >= 0 ? idx : 0);
+        machine.setQueue(queueContext, idx >= 0 ? idx : 0, 'user_click');
       } else {
-        machine.setQueue([track], 0);
+        machine.setQueue([track], 0, 'user_click');
       }
     },
     retryPlay: () => {

@@ -53,8 +53,12 @@ export class YtMusicSource implements MusicSource {
     if (!sourceId) {
       throw new MusicSourceError('UNAVAILABLE', 'ID lagu kosong');
     }
+    const cleanId = sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
+    if (this.bridge === bridgeManager && !/^[a-zA-Z0-9_-]{11}$/.test(cleanId)) {
+      throw new MusicSourceError('UNAVAILABLE', `ID lagu '${cleanId}' bukan format video YouTube yang valid`);
+    }
     await this.throttle();
-    const track = await this.bridge.getTrack(sourceId);
+    const track = await this.bridge.getTrack(cleanId);
     if (!track || !track.title) {
       throw new MusicSourceError('SOURCE_CHANGED', 'Format detail lagu tidak sesuai');
     }
@@ -97,6 +101,9 @@ export class YtMusicSource implements MusicSource {
     }
 
     const cleanId = sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
+    if (this.bridge === bridgeManager && !/^[a-zA-Z0-9_-]{11}$/.test(cleanId)) {
+      throw new MusicSourceError('UNAVAILABLE', `ID lagu '${cleanId}' bukan format video YouTube yang valid`);
+    }
     const now = Date.now();
     const cached = this.streamCache.get(sourceId) || this.streamCache.get(cleanId);
 

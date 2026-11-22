@@ -104,4 +104,21 @@ describe('SearchCoordinator & BoundedSearchCache Unit Tests', () => {
       'Waktu pencarian habis'
     );
   });
+
+  it('REGRESI 0.2.8: SearchCoordinator harus menelan error SUPERSEDED secara senyap dan tidak melempar error', async () => {
+    const coordinator = new SearchCoordinator();
+
+    // Query 1 dimulai tapi digantikan oleh query 2
+    const supersededFetcher = async () => {
+      // Simulasikan error SUPERSEDED dari bridge
+      const err = new Error('Pencarian dibatalkan karena kueri digantikan');
+      (err as any).code = 'SUPERSEDED';
+      throw err;
+    };
+
+    // Jalankan search; tidak boleh reject, harus mengembalikan result null dan isLatest false
+    const res = await coordinator.search('query_lama', supersededFetcher);
+    expect(res.isLatest).toBe(false);
+    expect(res.result).toBeNull();
+  });
 });

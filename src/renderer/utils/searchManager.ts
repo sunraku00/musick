@@ -64,11 +64,12 @@ export class SearchCoordinator {
   private latestQueryId = 0;
   private activeRequests = 0;
   private readonly maxConcurrent = 2;
-  private readonly timeoutMs = 8000;
+  private readonly timeoutMs: number;
   private cache: BoundedSearchCache;
 
-  constructor(cache = new BoundedSearchCache()) {
+  constructor(cache = new BoundedSearchCache(), timeoutMs = 8000) {
     this.cache = cache;
+    this.timeoutMs = timeoutMs;
   }
 
   async search(
@@ -100,21 +101,35 @@ export class SearchCoordinator {
     this.activeRequests++;
     try {
       // Bungkus fetcher dengan timeout promise
+      const timeoutSec = Math.round(this.timeoutMs / 1000);
       const fetchWithTimeout = Promise.race([
         fetcher(trimmed),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Waktu pencarian habis (Timeout 8s)')), this.timeoutMs)
+          setTimeout(() => reject(new Error(`Waktu pencarian habis (Timeout ${timeoutSec}s)`)), this.timeoutMs)
         ),
       ]);
 
-      const result = await fetchWithTimeout;
+      try {
+        const result = await fetchWithTimeout;
 
-      // Latest-wins check
-      if (currentId === this.latestQueryId) {
-        this.cache.set(trimmed, result);
-        return { result, isLatest: true };
+        // Latest-wins check
+        if (currentId === this.latestQueryId) {
+          this.cache.set(trimmed, result);
+          return { result, isLatest: true };
+        }
+        return { result: null, isLatest: false };
+      } catch (err: any) {
+        // Jika kueri sudah bukan yang terbaru atau galat karena SUPERSEDED, abaikan galat (jangan bocor ke UI)
+        if (
+          currentId !== this.latestQueryId ||
+          err?.code === 'SUPERSEDED' ||
+          err?.message?.includes('SUPERSEDED') ||
+          err?.message?.includes('digantikan')
+        ) {
+          return { result: null, isLatest: false };
+        }
+        throw err;
       }
-      return { result: null, isLatest: false };
     } finally {
       this.activeRequests--;
     }

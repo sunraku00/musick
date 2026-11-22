@@ -116,7 +116,12 @@ function createWindow(): void {
 
 // Single-instance lock sesuai PRD Bagian 11
 app.setName('Musick');
-app.setPath('userData', path.join(app.getPath('appData'), 'Musick'));
+const customUserData = process.env.MUSICK_USER_DATA;
+if (customUserData) {
+  app.setPath('userData', path.resolve(customUserData));
+} else {
+  app.setPath('userData', path.join(app.getPath('appData'), 'Musick'));
+}
 
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {

@@ -154,12 +154,13 @@ describe('PlayerStateMachine Unit Tests', () => {
     expect(sm.getState().status).toBe('loading');
   });
 
-  it('harus melakukan retry 2x berturut-turut pada lagu yang sama sebelum melompat ke track berikutnya', () => {
+  it('transisi alami: harus melakukan retry 1x pada lagu yang sama sebelum melompat ke track berikutnya', () => {
     const sm = new PlayerStateMachine();
     const events: any[] = [];
     sm.subscribe((e) => events.push(e));
 
-    sm.setQueue(mockTracks, 0);
+    // Dimulai dari transisi alami (mis. lagu sebelumnya selesai)
+    sm.setQueue(mockTracks, 0, 'natural_transition');
     sm.onStreamResolved();
 
     // Error 1: Harus coba lagi (retry 1)
@@ -167,12 +168,7 @@ describe('PlayerStateMachine Unit Tests', () => {
     expect(sm.getState().retryCount).toBe(1);
     expect(sm.getState().currentIndex).toBe(0);
 
-    // Error 2: Harus coba lagi (retry 2)
-    sm.handleStreamError('NETWORK', 'Stream timeout');
-    expect(sm.getState().retryCount).toBe(2);
-    expect(sm.getState().currentIndex).toBe(0);
-
-    // Error 3: Retry habis (sudah 2x). Harus melompat ke trek berikutnya (indeks 1)
+    // Error 2: Retry habis. Harus melompat ke trek berikutnya (indeks 1)
     sm.handleStreamError('NETWORK', 'Stream timeout');
     expect(sm.getState().retryCount).toBe(0);
     expect(sm.getState().consecutiveSkips).toBe(1);
@@ -182,20 +178,19 @@ describe('PlayerStateMachine Unit Tests', () => {
     // Memastikan ada event TOAST pemberitahuan ke pengguna
     const toastEvent = events.find((e) => e.type === 'TOAST');
     expect(toastEvent).toBeDefined();
-    expect(toastEvent.message).toContain('Melompat ke trek berikutnya');
+    expect(toastEvent.message).toContain('Melewati "Lagu Pertama": tidak tersedia');
   });
 
-  it('harus berhenti total (infinite loop guard) setelah 5 lompatan berturut-turut yang gagal', () => {
+  it('harus berhenti total (infinite loop guard) setelah 5 lompatan berturut-turut yang gagal pada transisi alami', () => {
     const sm = new PlayerStateMachine();
-    sm.setQueue(mockTracks, 0);
+    sm.setQueue(mockTracks, 0, 'natural_transition');
     sm.onStreamResolved();
 
-    // Simulasi 5 track berturut-turut gagal (masing-masing gagal setelah 2x retry)
+    // Simulasi 5 track berturut-turut gagal
     for (let trackIdx = 0; trackIdx < 5; trackIdx++) {
-      // 2x retry
+      // 1x retry
       sm.handleStreamError('NETWORK', 'Stream expired');
-      sm.handleStreamError('NETWORK', 'Stream expired');
-      // Gagal ke-3 -> pemicu skip
+      // Gagal ke-2 -> pemicu skip
       sm.handleStreamError('NETWORK', 'Stream expired');
     }
 
@@ -208,11 +203,10 @@ describe('PlayerStateMachine Unit Tests', () => {
 
   it('harus mereset consecutiveSkips menjadi 0 ketika lagu berhasil diputar lebih dari 5 detik', () => {
     const sm = new PlayerStateMachine();
-    sm.setQueue(mockTracks, 0);
+    sm.setQueue(mockTracks, 0, 'natural_transition');
     sm.onStreamResolved();
 
     // Lagu 1 gagal dan memicu 1x skip ke Lagu 2
-    sm.handleStreamError('NETWORK', 'err');
     sm.handleStreamError('NETWORK', 'err');
     sm.handleStreamError('NETWORK', 'err');
 
@@ -272,12 +266,11 @@ describe('PlayerStateMachine Unit Tests', () => {
 
     it('repeat one tidak boleh membuat infinite loop saat stream rusak (harus skip dan patuhi loop guard)', () => {
       const sm = new PlayerStateMachine();
-      sm.setQueue(mockTracks, 0);
+      sm.setQueue(mockTracks, 0, 'natural_transition');
       sm.setRepeatMode('one');
       sm.onStreamResolved();
 
-      // Coba 3x error pada lagu 1
-      sm.handleStreamError('NETWORK', 'gagal');
+      // Coba 2x error pada lagu 1 (1 retry + fail -> skip)
       sm.handleStreamError('NETWORK', 'gagal');
       sm.handleStreamError('NETWORK', 'gagal');
 
@@ -496,6 +489,131 @@ describe('PlayerStateMachine Unit Tests', () => {
       expect(lastResolve.startPositionSec).toBe(40);
       expect(lastResolve.playRequestId).toBe(tokenBefore);
       expect(lastResolve.track.id).toBe('mock:t1');
+    });
+
+    it('REGRESI 0.2.8: restoreState tidak memicu NEED_RESOLVE dan menyaring trek tiruan/tidak valid', () => {
+      const sm = new PlayerStateMachine();
+      const events: any[] = [];
+      sm.subscribe((e) => events.push(e));
+
+      const mixedQueue: Track[] = [
+        {
+          id: 'ytmusic:track-prop-32', // Mock track ID
+          source: 'ytmusic',
+          sourceId: 'track-prop-32',
+          title: 'Prop Track 32',
+          artists: [{ id: 'mock:a1', name: 'Artis 32' }],
+          durationSec: 180,
+        },
+        {
+          id: 'ytmusic:dQw4w9WgXcQ', // Valid 11-char ID
+          source: 'ytmusic',
+          sourceId: 'dQw4w9WgXcQ',
+          title: 'Real Song',
+          artists: [{ id: 'yt:1', name: 'Real Artist' }],
+          durationSec: 212,
+        },
+      ];
+
+      sm.restoreState({
+        queue: mixedQueue,
+        currentIndex: 0,
+        positionSec: 15,
+      });
+
+      const state = sm.getState();
+      expect(state.status).toBe('paused');
+      // Trek mock harus tersaring, hanya menyisakan trek valid
+      expect(state.queue.length).toBe(1);
+      expect(state.currentTrack?.title).toBe('Real Song');
+      expect(state.positionSec).toBe(15);
+
+      // Pemulihan antrean TIDAK PERNAH memicu resolve
+      const needResolve = events.find((e) => e.type === 'NEED_RESOLVE');
+      expect(needResolve).toBeUndefined();
+    });
+
+    it('REGRESI 0.2.8: trek tidak valid tidak memicu consecutiveSkips dan tidak memicu siklus 5 gagal', () => {
+      const sm = new PlayerStateMachine();
+      const invalidTracks: Track[] = Array.from({ length: 6 }, (_, i) => ({
+        id: `ytmusic:invalid_mock_${i}`,
+        source: 'ytmusic',
+        sourceId: `invalid_mock_${i}`,
+        title: `Mock ${i}`,
+        artists: [],
+        durationSec: 100,
+      }));
+
+      // Lewati setQueue filter dengan direct bypass untuk menguji ketahanan handleStreamError
+      (sm as any).queue = invalidTracks;
+      (sm as any).currentIndex = 0;
+      (sm as any).status = 'loading';
+
+      // Panggil handleStreamError beruntun 5 kali untuk trek tidak valid
+      for (let i = 0; i < 5; i++) {
+        sm.handleStreamError('NETWORK', 'Test error');
+      }
+
+      // consecutiveSkips tidak boleh naik dan status tidak boleh error ("5 trek berturut-turut gagal dimuat")
+      expect((sm as any).consecutiveSkips).toBe(0);
+      expect(sm.getState().status).not.toBe('error');
+    });
+
+    it('REGRESI TASK B/E (1): trek yang diklik pengguna gagal -> TIDAK ADA lompatan ke trek lain dan menampilkan error dengan opsi Coba lagi', () => {
+      const sm = new PlayerStateMachine();
+      const events: any[] = [];
+      sm.subscribe((e) => events.push(e));
+
+      // Pengguna mengklik trek 0 dalam antrean berisi 3 lagu
+      sm.setQueue(mockTracks.slice(0, 3), 0, 'user_click');
+      sm.onStreamResolved();
+
+      // Error 1: Retry 1
+      sm.handleStreamError('NETWORK', 'Timeout');
+      expect(sm.getState().retryCount).toBe(1);
+      expect(sm.getState().currentIndex).toBe(0);
+
+      // Error 2: Retry gagal -> TIDAK BOLEH MELOMPAT KE INDEKS 1!
+      sm.handleStreamError('NETWORK', 'Timeout');
+      expect(sm.getState().retryCount).toBe(0);
+      expect(sm.getState().currentIndex).toBe(0); // Tetap di track 0!
+      expect(sm.getState().status).toBe('error');
+      expect(sm.getState().error?.code).toBe('NETWORK');
+      expect(sm.getState().currentTrack?.title).toBe('Lagu Pertama');
+    });
+
+    it('REGRESI TASK C/E (2): kegagalan bridge belum siap (BRIDGE_NOT_READY) tidak menaikkan consecutiveSkips dan tidak memicu error loop guard', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 0, 'natural_transition');
+
+      // Bridge belum siap
+      sm.handleStreamError('BRIDGE_NOT_READY', 'Mesin musik sedang disiapkan');
+
+      expect(sm.getState().consecutiveSkips).toBe(0);
+      expect(sm.getState().status).toBe('paused');
+      expect(sm.getState().currentIndex).toBe(0);
+    });
+
+    it('REGRESI TASK B/E (3): lompat saat transisi alami tetap berfungsi dan memberi tahu pengguna via toast', () => {
+      const sm = new PlayerStateMachine();
+      const events: any[] = [];
+      sm.subscribe((e) => events.push(e));
+
+      // Dimulai dari transisi alami
+      sm.setQueue(mockTracks, 0, 'natural_transition');
+      sm.onStreamResolved();
+
+      // Error 1 (retry 1)
+      sm.handleStreamError('UNAVAILABLE', 'Lagu tidak ditemukan');
+      // Error 2 (retry habis -> lompat)
+      sm.handleStreamError('UNAVAILABLE', 'Lagu tidak ditemukan');
+
+      expect(sm.getState().currentIndex).toBe(1);
+      expect(sm.getState().consecutiveSkips).toBe(1);
+
+      const toast = events.find((e) => e.type === 'TOAST' && e.message.includes('Melewati'));
+      expect(toast).toBeDefined();
+      expect(toast.message).toBe('Melewati "Lagu Pertama": tidak tersedia');
     });
   });
 });

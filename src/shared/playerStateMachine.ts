@@ -12,6 +12,19 @@ export interface PlayerTrackItem extends Track {
   originalPosition?: number;
 }
 
+/**
+ * Validasi apakah trek memenuhi syarat pemutaran (YouTube video ID 11 karakter).
+ * Trek mock diizinkan hanya jika source === 'mock'.
+ */
+export function isValidTrackForPlayback(track: Track | null | undefined): boolean {
+  if (!track) return false;
+  const sourceId = track.sourceId || (track.id.startsWith('ytmusic:') ? track.id.slice(8) : track.id);
+  if (!sourceId) return false;
+  if (track.source === 'mock') return true;
+  // Format video YouTube selalu terdiri dari tepat 11 karakter [a-zA-Z0-9_-]
+  return /^[a-zA-Z0-9_-]{11}$/.test(sourceId);
+}
+
 export interface PlayerState {
   queue: PlayerTrackItem[];
   currentIndex: number;
@@ -49,6 +62,7 @@ export class PlayerStateMachine {
   private repeatMode: RepeatMode = 'off';
   private isShuffled: boolean = false;
   private playRequestId: number = 0;
+  public currentSelectionType: 'user_click' | 'natural_transition' | 'user_nav' = 'user_click';
 
   private listeners: ((event: PlayerEvent) => void)[] = [];
 
@@ -108,7 +122,11 @@ export class PlayerStateMachine {
   }): void {
     if (!saved.queue || saved.queue.length === 0) return;
 
-    this.queue = saved.queue.map((t, idx) => ({
+    // Abaikan trek tiruan / ber-ID tidak valid saat pemulihan tanpa menghapus dari database
+    const validSavedQueue = saved.queue.filter(isValidTrackForPlayback);
+    if (validSavedQueue.length === 0) return;
+
+    this.queue = validSavedQueue.map((t, idx) => ({
       ...t,
       originalPosition: (t as any).originalPosition ?? idx,
     }));
@@ -142,7 +160,11 @@ export class PlayerStateMachine {
   /**
    * Setel antrean baru dan mulai memutar lagu pada indeks yang ditentukan (default: 0).
    */
-  setQueue(tracks: Track[], startIndex = 0): void {
+  setQueue(
+    tracks: Track[],
+    startIndex = 0,
+    selectionType: 'user_click' | 'natural_transition' | 'user_nav' = 'user_click'
+  ): void {
     if (!tracks || tracks.length === 0) {
       this.queue = [];
       this.originalQueue = [];
@@ -155,7 +177,21 @@ export class PlayerStateMachine {
       return;
     }
 
-    const items: PlayerTrackItem[] = tracks.map((t, idx) => ({
+    // Filter hanya trek yang valid
+    const validTracks = tracks.filter(isValidTrackForPlayback);
+    if (validTracks.length === 0) {
+      this.queue = [];
+      this.originalQueue = [];
+      this.currentIndex = -1;
+      this.status = 'idle';
+      this.positionSec = 0;
+      this.durationSec = 0;
+      this.error = null;
+      this.notifyStateChange();
+      return;
+    }
+
+    const items: PlayerTrackItem[] = validTracks.map((t, idx) => ({
       ...t,
       originalPosition: (t as any).originalPosition ?? idx,
     }));
@@ -165,17 +201,21 @@ export class PlayerStateMachine {
     this.isShuffled = false;
 
     const targetIndex = Math.max(0, Math.min(startIndex, this.queue.length - 1));
-    this.playIndex(targetIndex);
+    this.playIndex(targetIndex, selectionType);
   }
 
   /**
    * Putar lagu pada indeks tertentu dalam antrean.
    */
-  playIndex(index: number): void {
+  playIndex(
+    index: number,
+    selectionType: 'user_click' | 'natural_transition' | 'user_nav' = 'user_click'
+  ): void {
     if (index < 0 || index >= this.queue.length) return;
 
     this.playRequestId += 1;
     this.currentIndex = index;
+    this.currentSelectionType = selectionType;
     const track = this.queue[index];
     this.status = 'loading';
     this.positionSec = 0;
@@ -263,20 +303,20 @@ export class PlayerStateMachine {
     }
 
     if (this.currentIndex > 0) {
-      this.playIndex(this.currentIndex - 1);
+      this.playIndex(this.currentIndex - 1, 'user_nav');
     } else if (this.repeatMode === 'all' && this.queue.length > 0) {
-      this.playIndex(this.queue.length - 1);
+      this.playIndex(this.queue.length - 1, 'user_nav');
     } else {
       this.seek(0);
     }
   }
 
-  next(): void {
+  next(selectionType: 'natural_transition' | 'user_nav' = 'user_nav'): void {
     if (this.currentIndex < this.queue.length - 1) {
-      this.playIndex(this.currentIndex + 1);
+      this.playIndex(this.currentIndex + 1, selectionType);
     } else {
       if (this.repeatMode === 'all' && this.queue.length > 0) {
-        this.playIndex(0);
+        this.playIndex(0, selectionType);
       } else {
         this.status = 'idle';
         this.positionSec = 0;
@@ -288,18 +328,47 @@ export class PlayerStateMachine {
   handleTrackEnded(): void {
     if (this.repeatMode === 'one') {
       if (this.currentIndex >= 0 && this.queue[this.currentIndex]) {
-        this.playIndex(this.currentIndex);
+        this.playIndex(this.currentIndex, 'natural_transition');
         return;
       }
     }
-    this.next();
+    this.next('natural_transition');
   }
 
   handleStreamError(errorCode: string, errorMessage: string): void {
     const currentTrack = this.queue[this.currentIndex];
     if (!currentTrack) return;
 
-    if (this.retryCount < 2) {
+    const isInvalidTrack = !isValidTrackForPlayback(currentTrack);
+
+    // 1. Jika bridge belum siap, jangan hitung sebagai kegagalan trek dan jangan naikkan consecutiveSkips
+    if (errorCode === 'BRIDGE_NOT_READY') {
+      this.status = 'paused';
+      this.error = {
+        code: 'BRIDGE_NOT_READY',
+        message: 'Mesin musik sedang disiapkan. Silakan tekan Coba lagi.',
+      };
+      this.emit({
+        type: 'TOAST',
+        message: 'Mesin musik sedang disiapkan... Silakan tekan Coba lagi.',
+      });
+      this.notifyStateChange();
+      return;
+    }
+
+    // 2. Trek ber-ID tidak valid / tiruan langsung diabaikan tanpa retry dan tanpa menaikkan consecutiveSkips
+    if (isInvalidTrack) {
+      if (this.currentIndex < this.queue.length - 1) {
+        this.playIndex(this.currentIndex + 1, 'natural_transition');
+      } else {
+        this.status = 'idle';
+        this.notifyStateChange();
+      }
+      return;
+    }
+
+    // 3. Retry 1x pada lagu yang sama
+    if (this.retryCount < 1) {
       this.retryCount += 1;
       this.status = 'loading';
       this.notifyStateChange();
@@ -312,28 +381,57 @@ export class PlayerStateMachine {
       return;
     }
 
-    this.consecutiveSkips += 1;
     this.retryCount = 0;
 
+    // 4. ATURAN LOMPAT (Task B):
+    // Kegagalan pada trek yang DIKLIK PENGGUNA (user_click) TIDAK BOLEH memicu lompatan otomatis ke trek lain!
+    // Pengguna tetap pada trek tersebut dengan status error dan tombol "Coba lagi".
+    if (this.currentSelectionType === 'user_click') {
+      this.status = 'error';
+      let cleanMsg = errorMessage;
+      if (errorCode === 'NETWORK') {
+        cleanMsg = 'Tidak ada koneksi internet. Periksa koneksi internet Anda.';
+      } else if (errorCode === 'UNAVAILABLE') {
+        cleanMsg = `Lagu "${currentTrack.title}" tidak tersedia dari sumber.`;
+      } else if (errorCode === 'BLOCKED') {
+        cleanMsg = 'Akses dibatasi oleh sumber musik (deteksi bot/jaringan). Silakan coba lagi.';
+      } else if (errorCode === 'RATE_LIMITED') {
+        cleanMsg = 'Terlalu banyak permintaan. Silakan tunggu beberapa saat.';
+      } else if (errorCode === 'TIMEOUT') {
+        cleanMsg = 'Waktu permintaan habis saat mengambil audio.';
+      }
+      this.error = {
+        code: errorCode,
+        message: cleanMsg,
+      };
+      this.notifyStateChange();
+      return;
+    }
+
+    // 5. Lompat otomatis HANYA untuk transisi alami (lagu selesai) atau tombol berikutnya (user_nav)
+    this.consecutiveSkips += 1;
     this.emit({
       type: 'TOAST',
-      message: `Gagal memutar "${currentTrack.title}". Melompat ke trek berikutnya...`,
+      message: `Melewati "${currentTrack.title}": tidak tersedia`,
     });
 
     if (this.consecutiveSkips >= 5) {
       this.status = 'error';
+      const loopMsg = errorCode === 'NETWORK'
+        ? 'Pemutaran dihentikan: 5 trek berturut-turut gagal dimuat. Periksa koneksi internet Anda.'
+        : `Pemutaran dihentikan: 5 trek berturut-turut gagal dimuat (${errorMessage || 'konten tidak tersedia'}).`;
       this.error = {
         code: 'LOOP_GUARD',
-        message: 'Pemutaran dihentikan: 5 trek berturut-turut gagal dimuat. Periksa koneksi internet Anda.',
+        message: loopMsg,
       };
       this.notifyStateChange();
       return;
     }
 
     if (this.currentIndex < this.queue.length - 1) {
-      this.playIndex(this.currentIndex + 1);
+      this.playIndex(this.currentIndex + 1, 'natural_transition');
     } else if (this.repeatMode === 'all' && this.queue.length > 0) {
-      this.playIndex(0);
+      this.playIndex(0, 'natural_transition');
     } else {
       this.status = 'idle';
       this.notifyStateChange();

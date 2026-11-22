@@ -27,13 +27,16 @@ import random
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import websockets
 
-TARGET_EXE = r"D:\test-install-musick\Musick.exe"
+TARGET_EXE = r"D:\anti-VibeCode\musiiiicccck\release\win-unpacked\Musick.exe" if os.path.exists(r"D:\anti-VibeCode\musiiiicccck\release\win-unpacked\Musick.exe") else r"D:\test-install-musick\Musick.exe"
 PORT = 9222
-DB_PATH = os.path.join(os.environ.get("APPDATA", ""), "musick", "musick.db")
+DEFAULT_TEST_USERDATA = os.path.join(tempfile.gettempdir(), "musick_e2e_isolated")
+USERDATA_DIR = os.environ.get("MUSICK_USER_DATA", DEFAULT_TEST_USERDATA)
+DB_PATH = os.path.join(USERDATA_DIR, "musick.db")
 
 def get_sqlite_playlists():
     if not os.path.exists(DB_PATH):
@@ -138,6 +141,7 @@ async def main():
     print(f"[1/6] Menjalankan {TARGET_EXE} dengan remote-debugging-port={PORT}...")
     env = os.environ.copy()
     env["MUSICK_TEST_HARNESS"] = "1"
+    env["MUSICK_USER_DATA"] = USERDATA_DIR
     proc = subprocess.Popen([TARGET_EXE, f"--remote-debugging-port={PORT}"], env=env)
     
     # Tunggu endpoint CDP siap
@@ -661,6 +665,27 @@ async def main():
         }
         with open("scripts/m2_3_verification_results.json", "w", encoding="utf-8") as rf:
             json.dump(results, rf, indent=2)
+
+        # Bersihkan antrean dan data uji di SQLite agar tidak mengotori sesi pengguna normal
+        print("\n[Pembersihan] Mengosongkan antrean dan data uji di SQLite...")
+        req_id += 1
+        await cdp_eval(ws, "(async () => await window.musicApi.dbSaveQueue([]))()", req_id)
+        req_id += 1
+        await cdp_eval(ws, """
+        (async () => {
+            const pls = await window.musicApi.dbGetPlaylists();
+            for (const p of pls) {
+                if (p.name.startsWith('Pl-') || p.name.startsWith('Renamed-') || p.name.startsWith('Restored-') || p.name.startsWith('Eksklusif')) {
+                    await window.musicApi.dbDeletePlaylist(p.id);
+                }
+            }
+        })()
+        """, req_id)
+        if os.path.exists(f"{DB_PATH}.pre-restore.bak"):
+            try:
+                os.remove(f"{DB_PATH}.pre-restore.bak")
+            except Exception:
+                pass
 
     print("\n" + "=" * 70)
     print("SELURUH VERIFIKASI E2E M2.3 BERHASIL LULUS 100%!")

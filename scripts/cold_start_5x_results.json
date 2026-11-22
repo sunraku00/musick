@@ -1,0 +1,57 @@
+[
+  {
+    "cycle": 1,
+    "mode": "cold",
+    "clicked_title": "Di Sela Waktu Tersisa",
+    "played_title": "Di Sela Waktu Tersisa",
+    "bridge_ready_ms": 8.0,
+    "resolve_first_sec": 2.89,
+    "retry_count": 0,
+    "has_skip": false,
+    "success": true
+  },
+  {
+    "cycle": 2,
+    "mode": "cold",
+    "clicked_title": "Di Sela Waktu Tersisa",
+    "played_title": "Di Sela Waktu Tersisa",
+    "bridge_ready_ms": 8.0,
+    "resolve_first_sec": 2.33,
+    "retry_count": 0,
+    "has_skip": false,
+    "success": true
+  },
+  {
+    "cycle": 3,
+    "mode": "cold",
+    "clicked_title": "Di Sela Waktu Tersisa",
+    "played_title": "Di Sela Waktu Tersisa",
+    "bridge_ready_ms": 8.0,
+    "resolve_first_sec": 2.59,
+    "retry_count": 0,
+    "has_skip": false,
+    "success": true
+  },
+  {
+    "cycle": 4,
+    "mode": "cold",
+    "clicked_title": "Di Sela Waktu Tersisa",
+    "played_title": "Di Sela Waktu Tersisa",
+    "bridge_ready_ms": 8.0,
+    "resolve_first_sec": 2.62,
+    "retry_count": 0,
+    "has_skip": false,
+    "success": true
+  },
+  {
+    "cycle": 5,
+    "mode": "cold",
+    "clicked_title": "Di Sela Waktu Tersisa",
+    "played_title": "Di Sela Waktu Tersisa",
+    "bridge_ready_ms": 8.0,
+    "resolve_first_sec": 5.76,
+    "retry_count": 0,
+    "has_skip": false,
+    "success": true
+  }
+]

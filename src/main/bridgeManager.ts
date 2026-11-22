@@ -10,6 +10,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 interface PendingRequest {
+  method: string;
   resolve: (value: any) => void;
   reject: (reason: any) => void;
   timeoutId: NodeJS.Timeout;
@@ -338,6 +339,7 @@ export class BridgeManager {
     }, req.timeoutMs);
 
     this.pending.set(req.id, {
+      method: req.method,
       resolve: req.resolve,
       reject: req.reject,
       timeoutId,

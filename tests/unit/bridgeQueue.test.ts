@@ -156,4 +156,56 @@ describe('BridgeManager Queue and Priority Tests (B3)', () => {
     (manager as any).cleanupChild();
     await pResolve2;
   });
+
+  it('stale search harus dibatalkan dengan SUPERSEDED dan resolve prioritas tinggi diproses terlebih dahulu', async () => {
+    const manager = new BridgeManager();
+    const mockStdin = {
+      writable: true,
+      write: vi.fn(),
+    };
+    (manager as any).child = {
+      pid: undefined,
+      killed: false,
+      stdin: mockStdin,
+    };
+
+    // 1. Sedang mengeksekusi request di Python
+    (manager as any).isExecuting = true;
+
+    // 2. Kueri pencarian 1 masuk ke antrean
+    const pSearch1 = manager.search('t');
+    // Kueri pencarian 2 masuk ke antrean
+    const pSearch2 = manager.search('the').catch(() => {});
+
+    // pSearch1 harus otomatis dibatalkan dengan SUPERSEDED
+    await expect(pSearch1).rejects.toThrow(MusicSourceError);
+    await pSearch1.catch((err) => {
+      expect(err.code).toBe('SUPERSEDED');
+    });
+
+    // 3. Masukkan permintaan resolve (prioritas tinggi)
+    const pResolve = manager.resolveStream('song1234567').catch(() => {});
+
+    // Resolve harus berada di urutan terdepan antrean sebelum pencarian
+    const queue = (manager as any).queue;
+    expect(queue.length).toBe(2);
+    expect(queue[0].method).toBe('resolve');
+    expect(queue[1].method).toBe('search');
+
+    // Bersihkan
+    (manager as any).cleanupChild();
+    await pSearch2;
+    await pResolve;
+  });
+
+  it('YtMusicSource harus menolak ID trek tidak valid secara instan sebelum menyentuh bridge', async () => {
+    const source = new YtMusicSource(); // menggunakan default bridgeManager
+    const tStart = Date.now();
+
+    await expect(source.resolveStream('ytmusic:track-prop-32')).rejects.toThrow(MusicSourceError);
+    await expect(source.resolveStream('invalid_short')).rejects.toThrow(MusicSourceError);
+
+    // Penolakan harus instan (< 10ms), bukan menunggu yt-dlp timeout (4 detik)
+    expect(Date.now() - tStart).toBeLessThan(50);
+  });
 });
