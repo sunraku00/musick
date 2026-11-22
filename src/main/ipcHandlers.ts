@@ -141,15 +141,20 @@ export function registerIpcHandlers(
   });
 
   handleIpc(IPC_CHANNELS.GET_APP_INFO, async (): Promise<AppInfo> => {
-    let ver = '0.2.0';
+    let ver = '0.2.9';
     try {
       ver = app.getVersion();
     } catch {
-      ver = '0.2.0';
+      ver = '0.2.9';
     }
+    let dataPath = '';
+    try {
+      dataPath = app.getPath('userData');
+    } catch {}
     return {
       version: ver,
       commitHash: (typeof __COMMIT_HASH__ !== 'undefined' ? __COMMIT_HASH__ : process.env.COMMIT_HASH) || 'unknown',
+      userDataPath: dataPath,
     };
   });
 

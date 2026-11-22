@@ -62,6 +62,7 @@ export interface ClearHistoryResult {
 export interface AppInfo {
   readonly version: string;
   readonly commitHash: string;
+  readonly userDataPath?: string;
 }
 
 export interface SavedPlayback {

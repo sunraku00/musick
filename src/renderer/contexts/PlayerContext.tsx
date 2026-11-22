@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState, useCallb
 import { PlayerStateMachine, isValidTrackForPlayback, type PlayerState, type RepeatMode } from '../../shared/playerStateMachine';
 import type { Track } from '../../shared/types';
 import { ID_STRINGS } from '../../shared/i18n/id';
+import { useToast } from './ToastContext';
 
 interface PlayerContextValue {
   state: PlayerState;
@@ -35,6 +36,7 @@ interface PlayerContextValue {
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { showToast: showGlobalToast } = useToast();
   const machineRef = useRef<PlayerStateMachine | null>(null);
   if (!machineRef.current) {
     machineRef.current = new PlayerStateMachine(0.8);
@@ -303,22 +305,23 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             if (activePlayRequestIdRef.current === event.playRequestId && machine.getState().status === 'loading') {
               console.log('[PlayerContext] Menyiapkan mesin musik...');
               setToastMessage('Menyiapkan mesin musik...');
+              showGlobalToast('Menyiapkan mesin musik...', 'info');
             }
           }, 2000);
 
           const resolvePromise = api.resolveStream(videoId);
           const timeoutPromise = new Promise<never>((_, reject) => {
             timeoutHandle = setTimeout(() => {
-              const timeoutErr = new MusicSourceError('NETWORK', 'Waktu penyelesaian stream audio melebihi batas (15 detik)');
+              const timeoutErr = new MusicSourceError('TIMEOUT', 'Waktu penyelesaian stream audio melebihi batas (10 detik)');
               reject(timeoutErr);
-            }, 15000);
+            }, 10000);
           });
 
           const stream = await Promise.race([resolvePromise, timeoutPromise]);
           if (timeoutHandle) clearTimeout(timeoutHandle);
           if (warmingTimer) clearTimeout(warmingTimer);
 
-          console.log(`[PlaybackTrace] Action=RESOLVE_RESPONSE, playRequestId=${event.playRequestId}, videoId=${videoId}, streamUrl=${stream.url.slice(0, 60)}...`);
+          console.log(`[PlaybackTrace] Action=RESOLVE_RESPONSE, playRequestId=${event.playRequestId}, videoId=${videoId}, itag=${(stream as any).formatId || '251'}, vcodec=${(stream as any).vcodec || 'none'}, acodec=${(stream as any).acodec || 'opus'}, abr=${(stream as any).abr || 128}, streamUrl=${stream.url.slice(0, 60)}...`);
 
           // Latest-wins: jika pengguna sudah memilih lagu lain sebelum resolve ini selesai, buang!
           if (activePlayRequestIdRef.current !== event.playRequestId) {
@@ -351,13 +354,14 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             console.log(`[PlayerContext] Resolve #${event.playRequestId} dibatalkan karena digantikan (SUPERSEDED)`);
             return;
           }
-          const code = err?.code || (err?.message?.includes('15 detik') ? 'TIMEOUT' : 'NETWORK');
+          const code = err?.code || (err?.message?.includes('10 detik') ? 'TIMEOUT' : 'NETWORK');
           const msg = err?.message || 'Gagal menyelesaikan alamat stream audio';
           console.warn('[PlayerContext] Gagal resolve stream:', code, msg);
           machine.handleStreamError(code, msg);
         }
       } else if (event.type === 'TOAST') {
         setToastMessage(event.message);
+        showGlobalToast(event.message, 'info');
         setTimeout(() => setToastMessage(null), 4000);
       }
     });
@@ -410,8 +414,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
+    showGlobalToast(msg, 'info');
     setTimeout(() => setToastMessage(null), 3000);
-  }, []);
+  }, [showGlobalToast]);
 
   const cycleRepeatMode = useCallback(() => {
     const nextMode = machine.cycleRepeatMode();
@@ -527,6 +532,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setIsQueueOpen,
     toggleQueueOpen,
   };
+
+  if (typeof window !== 'undefined') {
+    (window as any).__playerContextForTest = value;
+  }
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 };

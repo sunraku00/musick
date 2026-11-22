@@ -59,6 +59,10 @@ export interface StreamInfo {
   readonly mimeType?: string;
   readonly bitrateKbps?: number;
   readonly expiresAt?: number;
+  readonly formatId?: string;
+  readonly vcodec?: string;
+  readonly acodec?: string;
+  readonly abr?: number;
 }
 
 export interface SourceMeta {

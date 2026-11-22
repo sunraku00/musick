@@ -9,8 +9,8 @@ export const SettingsPage: React.FC = () => {
   const [audioQuality, setAudioQuality] = useState<'economy' | 'high'>('economy');
   const [activeSourceName, setActiveSourceName] = useState<string>('Memuat...');
   const [keepPlayingOnScreenOff, setKeepPlayingOnScreenOff] = useState<boolean>(true);
-  const [appInfo, setAppInfo] = useState<{ version: string; commitHash: string }>({
-    version: '0.2.8',
+  const [appInfo, setAppInfo] = useState<{ version: string; commitHash: string; userDataPath?: string }>({
+    version: '0.2.9',
     commitHash: 'm2-3-fix',
   });
 
@@ -431,6 +431,9 @@ export const SettingsPage: React.FC = () => {
 
         <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #282828', fontSize: '12px', color: '#777777', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div id="app-version-info">Musick v{appInfo.version} ({appInfo.commitHash}) • Desktop Windows 64-bit • Dibangun dengan Electron + React</div>
+          <div id="app-userdata-path" style={{ color: '#888888' }}>
+            Lokasi data: {appInfo.userDataPath || 'Memuat...'}
+          </div>
           <div id="active-source-badge" style={{ color: '#1db954', fontWeight: 500 }}>
             Sumber musik aktif: {activeSourceName}
           </div>

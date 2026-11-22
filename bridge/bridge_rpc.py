@@ -39,13 +39,10 @@ def get_yt():
 def get_ydl():
     global ydl_resolver
     if ydl_resolver is None:
-        # Opsi yt-dlp yang dioptimasi seminimal mungkin (B3):
-        # 1. player_client: ['android_music'] -> mengambil format audio langsung tanpa unduh player JavaScript/n-sig
-        # 2. noplaylist: True -> hanya mengekstrak 1 video, tidak menelusuri playlist
-        # 3. check_formats: False -> mematikan pemeriksaan HEAD request ke setiap format URL
-        # 4. skip_download: True -> hanya mengekstrak URL stream tanpa mengunduh data media
+        # Opsi yt-dlp yang dioptimasi untuk audio murni (Opus ~128 kbps itag 251 / AAC ~128 kbps itag 140)
+        # Menolak fallback video format 18 (mp4 360p) dengan mengutamakan bestaudio murni
         ydl_opts = {
-            'format': 'bestaudio/best',
+            'format': 'bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio',
             'quiet': True,
             'no_warnings': True,
             'extract_flat': False,
@@ -53,11 +50,6 @@ def get_ydl():
             'noplaylist': True,
             'check_formats': False,
             'no_cookies': True,
-            'extractor_args': {
-                'youtube': {
-                    'player_client': ['android']
-                }
-            }
         }
         ydl_resolver = yt_dlp.YoutubeDL(ydl_opts)
     return ydl_resolver
@@ -124,19 +116,37 @@ def handle_search(params):
             raw_artists = []
             raw_albums = []
 
+    top_artist_name = None
+    if raw_artists:
+        top_artist_name = raw_artists[0].get('artist') or (raw_artists[0].get('artists') and raw_artists[0]['artists'][0].get('name')) or raw_artists[0].get('title')
+
     tracks = []
     for s in raw_songs:
         video_id = s.get('videoId')
         if not video_id:
             continue
         artists = []
-        for a in s.get('artists', []):
-            artists.append({
-                'id': f"ytmusic:{a.get('id', '')}",
-                'name': a.get('name', 'Unknown Artist')
-            })
+        for a in (s.get('artists') or []):
+            a_name = a.get('name')
+            if a_name and a_name != 'Unknown Artist':
+                artists.append({
+                    'id': f"ytmusic:{a.get('id', '')}",
+                    'name': a_name.strip()
+                })
+
+        # Resolusi cerdas jika artists kosong dari ytmusicapi (misal lagu grouping artist di tab "Semua")
         if not artists:
-            artists.append({'id': 'ytmusic:unknown', 'name': 'Unknown Artist'})
+            author = s.get('author') or s.get('uploader') or s.get('channel')
+            if author:
+                artists.append({'id': 'ytmusic:unknown', 'name': str(author).strip()})
+            elif ' - ' in s.get('title', ''):
+                inferred_artist = s.get('title', '').split(' - ')[0].strip()
+                if inferred_artist:
+                    artists.append({'id': 'ytmusic:unknown', 'name': inferred_artist})
+            elif top_artist_name:
+                artists.append({'id': 'ytmusic:unknown', 'name': top_artist_name})
+            else:
+                artists.append({'id': 'ytmusic:unknown', 'name': 'Unknown Artist'})
 
         album_obj = None
         if s.get('album'):
@@ -257,7 +267,7 @@ def handle_resolve(params):
         info = ydl.extract_info(watch_url, download=False)
     except Exception:
         fallback_opts = {
-            'format': 'bestaudio/best',
+            'format': 'bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio',
             'quiet': True,
             'no_warnings': True,
             'skip_download': True,
@@ -283,6 +293,10 @@ def handle_resolve(params):
         'url': stream_url,
         'mimeType': mime_type,
         'bitrateKbps': info.get('tbr') or info.get('abr') or 128,
+        'formatId': str(info.get('format_id', '')),
+        'vcodec': str(info.get('vcodec', 'none')),
+        'acodec': str(info.get('acodec', '')),
+        'abr': float(info.get('abr') or 0.0),
         'expiresAt': expires_at or (int(time.time() + 18000) * 1000),
     }
 
