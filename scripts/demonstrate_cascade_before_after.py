@@ -5,7 +5,6 @@ Membuktikan secara deterministik mekanisme Kaskade Error 4 (Sebelum vs Sesudah P
 
 import json
 import asyncio
-from player_mock_harness import run_harness_test
 
 def simulate_unshielded_cascade():
     print("=" * 70)

@@ -69,74 +69,68 @@ async def test_condition_d():
     ws_url = [p["webSocketDebuggerUrl"] for p in data if p.get("type") == "page"][0]
     
     async with websockets.connect(ws_url, max_size=10_000_000) as ws:
+        # Helper eval
+        async def eval_js(expr):
+            await ws.send(json.dumps({
+                "id": 99,
+                "method": "Runtime.evaluate",
+                "params": {"expression": expr, "awaitPromise": True, "returnByValue": True}
+            }))
+            while True:
+                raw = await ws.recv()
+                msg = json.loads(raw)
+                if msg.get("id") == 99:
+                    return msg.get("result", {}).get("result", {}).get("value")
+
         # 1. Muat 500 lagu ke DB & ke PlayerContext state
-        eval_resp = await ws.send(json.dumps({
-            "id": 1,
-            "method": "Runtime.evaluate",
-            "params": {
-                "expression": """
-                (async () => {
-                    const tracks = Array.from({ length: 500 }, (_, i) => ({
-                        id: `ytmusic:track_scale_${String(i).padStart(4, '0')}`,
-                        source: 'mock',
-                        sourceId: `track_scale_${String(i).padStart(4, '0')}`,
-                        title: `Trek Skala Uji #${i+1} - Judul Panjang Pengujian Render Memori DOM`,
-                        artists: [{ id: 'a1', name: 'Artis Pengujian Skala 500' }],
-                        album: { id: 'alb1', title: 'Album Skala 500 Lagu' },
-                        durationSec: 180 + (i % 60),
-                        isAvailable: true
-                    }));
-                    
-                    // Simpan ke SQLite
-                    if (window.musicApi?.dbSaveQueue) {
-                        await window.musicApi.dbSaveQueue(tracks);
-                    }
-                    
-                    // Muat langsung ke state React PlayerContext
-                    if (window.__playerContextForTest?.setQueue) {
-                        window.__playerContextForTest.setQueue(tracks, 0);
-                    }
-
-                    // Buka Panel Antrean agar 500 item aktif dirender di DOM
-                    const btnQueue = document.querySelector('#btn-toggle-queue');
-                    if (btnQueue) {
-                        btnQueue.click();
-                    }
-
-                    return tracks.length;
-                })()
-                """,
-                "awaitPromise": True,
-                "returnByValue": True
+        cnt = await eval_js("""
+        (async () => {
+            const tracks = Array.from({ length: 500 }, (_, i) => ({
+                id: `ytmusic:track_scale_${String(i).padStart(4, '0')}`,
+                source: 'mock',
+                sourceId: `track_scale_${String(i).padStart(4, '0')}`,
+                title: `Trek Skala Uji #${i+1} - Judul Panjang Pengujian Render Memori DOM`,
+                artists: [{ id: 'a1', name: 'Artis Pengujian Skala 500' }],
+                album: { id: 'alb1', title: 'Album Skala 500 Lagu' },
+                durationSec: 180 + (i % 60),
+                isAvailable: true
+            }));
+            
+            // Simpan ke SQLite
+            if (window.musicApi?.dbSaveQueue) {
+                await window.musicApi.dbSaveQueue(tracks);
             }
-        }))
+            
+            // Muat langsung ke state React PlayerContext
+            if (window.__playerContextForTest?.setQueue) {
+                window.__playerContextForTest.setQueue(tracks, 0);
+            }
+
+            // Buka Panel Antrean agar 500 item aktif dirender di DOM
+            const btnQueue = document.querySelector('#btn-toggle-queue');
+            if (btnQueue) {
+                btnQueue.click();
+            }
+
+            return tracks.length;
+        })()
+        """)
         
         # 2. Tunggu render stabil di DOM
         await asyncio.sleep(4.0)
 
         # Hitung jumlah elemen antrean yang berhasil dirender di DOM
-        dom_check_id = 2
-        await ws.send(json.dumps({
-            "id": dom_check_id,
-            "method": "Runtime.evaluate",
-            "params": {
-                "expression": """
-                (() => {
-                    const items = document.querySelectorAll('div[data-index], div[role="listitem"], .queue-track-item, button[title*="Hapus"]');
-                    return {
-                        renderedElements: items.length,
-                        queueLengthInContext: window.__playerContextForTest?.state?.queue?.length || 0,
-                        isQueueOpen: window.__playerContextForTest?.isQueueOpen || false
-                    };
-                })()
-                """,
-                "returnByValue": True
-            }
-        }))
+        render_stats = await eval_js("""
+        (() => {
+            const items = document.querySelectorAll('div[data-index], div[role="listitem"], .queue-track-item, button[title*="Hapus"]');
+            return {
+                renderedElements: items.length,
+                queueLengthInContext: window.__playerContextForTest?.state?.queue?.length || 0,
+                isQueueOpen: window.__playerContextForTest?.isQueueOpen || false
+            };
+        })()
+        """)
         
-        raw_info = await ws.recv()
-        info_json = json.loads(raw_info)
-        render_stats = info_json.get("result", {}).get("result", {}).get("value", {})
         print("Status Render DOM & State:")
         print(f"  - Panjang Antrean di State: {render_stats.get('queueLengthInContext')} trek")
         print(f"  - Panel Antrean Terbuka: {render_stats.get('isQueueOpen')}")
