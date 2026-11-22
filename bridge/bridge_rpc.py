@@ -121,9 +121,11 @@ def handle_search(params):
         top_artist_name = raw_artists[0].get('artist') or (raw_artists[0].get('artists') and raw_artists[0]['artists'][0].get('name')) or raw_artists[0].get('title')
 
     tracks = []
+    seen_vids = set()
+    seen_track_keys = set()
     for s in raw_songs:
         video_id = s.get('videoId')
-        if not video_id:
+        if not video_id or video_id in seen_vids:
             continue
         artists = []
         for a in (s.get('artists') or []):
@@ -148,6 +150,18 @@ def handle_search(params):
             else:
                 artists.append({'id': 'ytmusic:unknown', 'name': 'Unknown Artist'})
 
+        title_str = s.get('title', 'Unknown Title').strip()
+        first_artist = artists[0]['name'] if artists else ''
+        norm_title = re.sub(r'[\s\.\-_]+', '', title_str.lower())
+        norm_artist = re.sub(r'[\s\.\-_]+', '', first_artist.lower())
+        track_key = f"{norm_title}::{norm_artist}"
+        if norm_title and norm_artist and track_key in seen_track_keys:
+            continue
+
+        seen_vids.add(video_id)
+        if norm_title and norm_artist:
+            seen_track_keys.add(track_key)
+
         album_obj = None
         if s.get('album'):
             album_obj = {
@@ -162,7 +176,7 @@ def handle_search(params):
             'id': f"ytmusic:{video_id}",
             'source': 'ytmusic',
             'sourceId': video_id,
-            'title': s.get('title', 'Unknown Title'),
+            'title': title_str,
             'artists': artists,
             'album': album_obj,
             'durationSec': parse_duration_to_sec(s.get('duration') or s.get('duration_seconds', 0)),

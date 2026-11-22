@@ -616,4 +616,75 @@ describe('PlayerStateMachine Unit Tests', () => {
       expect(toast.message).toBe('Melewati "Lagu Pertama": tidak tersedia');
     });
   });
+
+  describe('Fitur v0.2.10: Deduplikasi Antrean & Siklus Fisher-Yates Tanpa Pengembalian', () => {
+    it('setQueue otomatis mendeduplikasi trek dengan ID atau judul+artis identik', () => {
+      const sm = new PlayerStateMachine();
+      const duplicateList: Track[] = [
+        mockTracks[0], // t1
+        mockTracks[1], // t2
+        { ...mockTracks[0] }, // Duplikat persis t1
+        {
+          id: 'mock:t1_alt',
+          source: 'mock',
+          sourceId: 't1_alt',
+          title: 'Lagu Pertama', // Judul & artis identik
+          artists: [{ id: 'mock:a1', name: 'Artis Satu' }],
+          durationSec: 180,
+        },
+        mockTracks[2], // t3
+      ];
+
+      sm.setQueue(duplicateList, 0);
+
+      const state = sm.getState();
+      // Dari 5 entri, hanya 3 trek unik (t1, t2, t3) yang masuk
+      expect(state.queue.length).toBe(3);
+      const titles = state.queue.map((t) => t.title);
+      expect(titles).toEqual(['Lagu Pertama', 'Lagu Kedua', 'Lagu Ketiga']);
+      expect(state.currentIndex).toBe(0);
+      expect(state.currentTrack?.title).toBe('Lagu Pertama');
+    });
+
+    it('setQueue mempertahankan status acak jika sebelumnya isShuffled bernilai true', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 0);
+      sm.setShuffle(true);
+      expect(sm.getState().isShuffled).toBe(true);
+
+      // Pengguna mengklik Lagu Ketiga (indeks 2) dari hasil pencarian baru
+      sm.setQueue(mockTracks, 2);
+
+      const state = sm.getState();
+      // Status acak WAJIB tetap true, tidak boleh di-reset ke false
+      expect(state.isShuffled).toBe(true);
+      // Lagu yang diklik menjadi lagu pertama (indeks 0)
+      expect(state.currentIndex).toBe(0);
+      expect(state.currentTrack?.title).toBe('Lagu Ketiga');
+      // Total panjang antrean tetap 6
+      expect(state.queue.length).toBe(6);
+    });
+
+    it('next() pada akhir antrean dengan repeatMode=all dan isShuffled=true menghasilkan permutasi baru tanpa pengulangan langsung', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 0);
+      sm.setRepeatMode('all');
+      sm.setShuffle(true);
+
+      // Lompat ke lagu terakhir dalam siklus acak
+      const lastIndex = sm.getState().queue.length - 1;
+      (sm as any).currentIndex = lastIndex;
+      const lastTrack = sm.getState().queue[lastIndex];
+
+      // Panggil next() untuk menyelesaikan siklus
+      sm.next('natural_transition');
+
+      const newState = sm.getState();
+      // Indeks kembali ke 0 untuk siklus baru
+      expect(newState.currentIndex).toBe(0);
+      expect(newState.queue.length).toBe(mockTracks.length);
+      // Lagu pertama siklus baru TIDAK BOLEH sama dengan lagu terakhir siklus lama
+      expect(newState.currentTrack?.id).not.toBe(lastTrack.id);
+    });
+  });
 });

@@ -31,6 +31,9 @@ interface PlayerContextValue {
   isQueueOpen: boolean;
   setIsQueueOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleQueueOpen: () => void;
+  pendingDuplicateQueue: { track: Track; action: 'add' | 'next' } | null;
+  confirmDuplicateQueue: () => void;
+  cancelDuplicateQueue: () => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -46,6 +49,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [state, setState] = useState<PlayerState>(machine.getState());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isQueueOpen, setIsQueueOpen] = useState(false);
+  const [pendingDuplicateQueue, setPendingDuplicateQueue] = useState<{ track: Track; action: 'add' | 'next' } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stalledTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -441,15 +445,46 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     window.musicApi?.dbSetSetting('shuffle', enabled ? 'true' : 'false').catch(() => {});
   }, [machine]);
 
-  const playNext = useCallback((track: Track) => {
+  const playNext = useCallback((track: Track, forceDuplicate = false) => {
+    const key = track.sourceId || track.id;
+    const isAlreadyIn = machine.getState().queue.some((t) => (t.sourceId || t.id) === key);
+
+    if (isAlreadyIn && !forceDuplicate) {
+      setPendingDuplicateQueue({ track, action: 'next' });
+      return;
+    }
+
     machine.playNext(track);
-    showToast(`"${track.title}" akan diputar berikutnya`);
+    showToast(forceDuplicate ? `"${track.title}" akan diputar berikutnya (duplikat)` : `"${track.title}" akan diputar berikutnya`);
   }, [machine, showToast]);
 
-  const addToQueue = useCallback((track: Track) => {
+  const addToQueue = useCallback((track: Track, forceDuplicate = false) => {
+    const key = track.sourceId || track.id;
+    const isAlreadyIn = machine.getState().queue.some((t) => (t.sourceId || t.id) === key);
+
+    if (isAlreadyIn && !forceDuplicate) {
+      setPendingDuplicateQueue({ track, action: 'add' });
+      return;
+    }
+
     machine.addToQueue(track);
-    showToast(`"${track.title}" ditambahkan ke antrean`);
+    showToast(forceDuplicate ? `"${track.title}" ditambahkan ke antrean (duplikat)` : `"${track.title}" ditambahkan ke antrean`);
   }, [machine, showToast]);
+
+  const confirmDuplicateQueue = useCallback(() => {
+    if (!pendingDuplicateQueue) return;
+    const { track, action } = pendingDuplicateQueue;
+    setPendingDuplicateQueue(null);
+    if (action === 'add') {
+      addToQueue(track, true);
+    } else {
+      playNext(track, true);
+    }
+  }, [pendingDuplicateQueue, addToQueue, playNext]);
+
+  const cancelDuplicateQueue = useCallback(() => {
+    setPendingDuplicateQueue(null);
+  }, []);
 
   const removeFromQueue = useCallback((index: number) => {
     machine.removeFromQueue(index);
@@ -531,6 +566,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     isQueueOpen,
     setIsQueueOpen,
     toggleQueueOpen,
+    pendingDuplicateQueue,
+    confirmDuplicateQueue,
+    cancelDuplicateQueue,
   };
 
   if (typeof window !== 'undefined') {

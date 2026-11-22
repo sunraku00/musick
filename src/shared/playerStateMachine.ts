@@ -159,6 +159,7 @@ export class PlayerStateMachine {
 
   /**
    * Setel antrean baru dan mulai memutar lagu pada indeks yang ditentukan (default: 0).
+   * Menjamin deduplikasi trek otomatis (mis. dari hasil pencarian) dan mempertahankan status acak.
    */
   setQueue(
     tracks: Track[],
@@ -177,7 +178,7 @@ export class PlayerStateMachine {
       return;
     }
 
-    // Filter hanya trek yang valid
+    // Filter hanya trek yang valid untuk pemutaran
     const validTracks = tracks.filter(isValidTrackForPlayback);
     if (validTracks.length === 0) {
       this.queue = [];
@@ -191,17 +192,61 @@ export class PlayerStateMachine {
       return;
     }
 
-    const items: PlayerTrackItem[] = validTracks.map((t, idx) => ({
+    const safeStartIndex = Math.max(0, Math.min(startIndex, validTracks.length - 1));
+    const targetTrack = validTracks[safeStartIndex];
+    const targetKey = targetTrack.sourceId || targetTrack.id;
+
+    // Deduplikasi ketat: jangan masukkan videoId atau lagu dengan judul+artis identik lebih dari sekali
+    const seenKeys = new Set<string>();
+    const seenTitles = new Set<string>();
+    const deduplicated: Track[] = [];
+
+    // Pastikan targetTrack selalu masuk
+    for (let i = 0; i < validTracks.length; i++) {
+      const t = validTracks[i];
+      const key = t.sourceId || t.id;
+      const firstArtist = t.artists && t.artists.length > 0 ? t.artists[0].name : '';
+      const normTitle = (t.title || '').trim().toLowerCase().replace(/[\s.\-_]+/g, '');
+      const normArtist = firstArtist.trim().toLowerCase().replace(/[\s.\-_]+/g, '');
+      const titleKey = normTitle && normArtist ? `${normTitle}::${normArtist}` : '';
+
+      const isTarget = i === safeStartIndex || key === targetKey;
+
+      if (!seenKeys.has(key) && (!titleKey || !seenTitles.has(titleKey) || isTarget)) {
+        seenKeys.add(key);
+        if (titleKey) seenTitles.add(titleKey);
+        deduplicated.push(t);
+      }
+    }
+
+    const items: PlayerTrackItem[] = deduplicated.map((t, idx) => ({
       ...t,
-      originalPosition: (t as any).originalPosition ?? idx,
+      originalPosition: idx,
     }));
 
     this.originalQueue = [...items];
-    this.queue = [...items];
-    this.isShuffled = false;
 
-    const targetIndex = Math.max(0, Math.min(startIndex, this.queue.length - 1));
-    this.playIndex(targetIndex, selectionType);
+    // Temukan target di dalam deduplicated items
+    let targetIndex = items.findIndex((t) => (t.sourceId || t.id) === targetKey);
+    if (targetIndex < 0) targetIndex = 0;
+
+    if (this.isShuffled) {
+      // Jika mode acak sedang aktif, pertahankan status acak (jangan dimatikan paksa)
+      // Lagu yang dipilih pengguna diletakkan di indeks 0, sisanya diacak dengan Fisher-Yates
+      const chosenItem = items[targetIndex];
+      const others = items.filter((_, idx) => idx !== targetIndex);
+
+      for (let i = others.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [others[i], others[j]] = [others[j], others[i]];
+      }
+
+      this.queue = [chosenItem, ...others];
+      this.playIndex(0, selectionType);
+    } else {
+      this.queue = [...items];
+      this.playIndex(targetIndex, selectionType);
+    }
   }
 
   /**
@@ -316,7 +361,30 @@ export class PlayerStateMachine {
       this.playIndex(this.currentIndex + 1, selectionType);
     } else {
       if (this.repeatMode === 'all' && this.queue.length > 0) {
-        this.playIndex(0, selectionType);
+        if (this.isShuffled && this.queue.length > 1) {
+          // Siklus acak selesai. Mulai siklus permutasi Fisher-Yates baru!
+          // Trek yang baru saja selesai tidak boleh langsung menjadi lagu pertama siklus baru
+          const lastTrack = this.queue[this.currentIndex];
+          const lastKey = lastTrack.sourceId || lastTrack.id;
+          const newShuffled = [...this.originalQueue];
+
+          // Permutasi Fisher-Yates tanpa pengembalian
+          for (let i = newShuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [newShuffled[i], newShuffled[j]] = [newShuffled[j], newShuffled[i]];
+          }
+
+          // Pastikan lagu pertama siklus baru bukan lagu terakhir yang baru saja selesai
+          if ((newShuffled[0].sourceId || newShuffled[0].id) === lastKey) {
+            const swapIdx = 1 + Math.floor(Math.random() * (newShuffled.length - 1));
+            [newShuffled[0], newShuffled[swapIdx]] = [newShuffled[swapIdx], newShuffled[0]];
+          }
+
+          this.queue = newShuffled;
+          this.playIndex(0, selectionType);
+        } else {
+          this.playIndex(0, selectionType);
+        }
       } else {
         this.status = 'idle';
         this.positionSec = 0;

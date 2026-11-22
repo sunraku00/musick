@@ -12,6 +12,7 @@ import { AlbumPage } from './pages/AlbumPage';
 import { LikedSongsPage } from './pages/LikedSongsPage';
 import { PlaylistPage } from './pages/PlaylistPage';
 import { QueuePanel } from './components/QueuePanel';
+import { DuplicateQueueModal } from './components/DuplicateQueueModal';
 import { ToastProvider, useToast } from './contexts/ToastContext';
 
 const AppContent: React.FC = () => {
@@ -144,6 +145,9 @@ const AppContent: React.FC = () => {
 
       {/* Slide-out Queue Panel */}
       <QueuePanel isOpen={isQueueOpen} onClose={() => setIsQueueOpen(false)} />
+
+      {/* Modal Konfirmasi Duplikat Antrean */}
+      <DuplicateQueueModal />
     </div>
   );
 };

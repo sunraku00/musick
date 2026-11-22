@@ -11,6 +11,63 @@ function formatTime(seconds: number): string {
   return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
+const ShuffleIcon: React.FC<{ size?: number; color?: string }> = ({ size = 18, color = 'currentColor' }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={{ display: 'block' }}
+  >
+    <polyline points="16 3 21 3 21 8" />
+    <line x1="4" y1="20" x2="21" y2="3" />
+    <polyline points="21 16 21 21 16 21" />
+    <line x1="15" y1="15" x2="21" y2="21" />
+    <line x1="4" y1="4" x2="9" y2="9" />
+  </svg>
+);
+
+const RepeatIcon: React.FC<{ size?: number; color?: string; mode: 'off' | 'all' | 'one' }> = ({
+  size = 18,
+  color = 'currentColor',
+  mode,
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={color}
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={{ display: 'block', overflow: 'visible' }}
+  >
+    <polyline points="17 1 21 5 17 9" />
+    <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+    <polyline points="7 23 3 19 7 15" />
+    <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+    {mode === 'one' && (
+      <text
+        x="12"
+        y="14.5"
+        fill={color}
+        stroke="none"
+        fontSize="10"
+        fontWeight="800"
+        fontFamily="sans-serif"
+        textAnchor="middle"
+      >
+        1
+      </text>
+    )}
+  </svg>
+);
+
 export const PlayerBar: React.FC = () => {
   const {
     state,
@@ -210,25 +267,50 @@ export const PlayerBar: React.FC = () => {
           <button
             id="btn-shuffle"
             onClick={toggleShuffle}
-            aria-label="Acak Lagu"
-            title={state.isShuffled ? 'Matikan Acak (Urutan Asal)' : 'Nyalakan Acak'}
+            aria-label={
+              state.isShuffled
+                ? 'Acak: Aktif. Klik untuk mematikan'
+                : 'Acak: Nonaktif. Klik untuk mengaktifkan'
+            }
+            title={
+              state.isShuffled
+                ? 'Acak: Aktif. Klik untuk mematikan (kembali ke urutan asal)'
+                : 'Acak: Nonaktif. Klik untuk mengaktifkan acak lagu'
+            }
             style={{
-              background: 'none',
+              background: state.isShuffled ? 'rgba(29, 185, 84, 0.15)' : 'transparent',
               border: 'none',
-              color: state.isShuffled ? '#1db954' : '#888888',
-              fontSize: '16px',
+              color: state.isShuffled ? '#1db954' : '#a0a0a0',
               cursor: 'pointer',
-              padding: '6px',
-              transition: 'color 0.15s',
+              padding: '6px 8px',
+              borderRadius: '6px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '2px',
+              transition: 'all 0.15s ease',
             }}
             onMouseEnter={(e) => {
               if (!state.isShuffled) e.currentTarget.style.color = '#ffffff';
+              else e.currentTarget.style.backgroundColor = 'rgba(29, 185, 84, 0.25)';
             }}
             onMouseLeave={(e) => {
-              if (!state.isShuffled) e.currentTarget.style.color = '#888888';
+              if (!state.isShuffled) e.currentTarget.style.color = '#a0a0a0';
+              else e.currentTarget.style.backgroundColor = 'rgba(29, 185, 84, 0.15)';
             }}
           >
-            🔀
+            <ShuffleIcon color={state.isShuffled ? '#1db954' : undefined} />
+            <span
+              style={{
+                width: '4px',
+                height: '4px',
+                borderRadius: '50%',
+                backgroundColor: '#1db954',
+                opacity: state.isShuffled ? 1 : 0,
+                transition: 'opacity 0.15s ease',
+              }}
+            />
           </button>
 
           {/* Tombol Sebelumnya */}
@@ -318,31 +400,54 @@ export const PlayerBar: React.FC = () => {
           <button
             id="btn-repeat"
             onClick={cycleRepeatMode}
-            aria-label="Ulangi Lagu"
+            aria-label={
+              state.repeatMode === 'off'
+                ? 'Ulang: Nonaktif. Klik untuk mengulang semua'
+                : state.repeatMode === 'all'
+                ? 'Ulang: Semua lagu. Klik untuk mengulang satu lagu'
+                : 'Ulang: Satu lagu. Klik untuk mematikan'
+            }
             title={
               state.repeatMode === 'off'
-                ? 'Ulang: Mati'
+                ? 'Ulang: Nonaktif. Klik untuk mengulang semua lagu'
                 : state.repeatMode === 'all'
-                ? 'Ulang: Semua Lagu'
-                : 'Ulang: Satu Lagu'
+                ? 'Ulang: Semua lagu aktif. Klik untuk mengulang satu lagu'
+                : 'Ulang: Satu lagu aktif. Klik untuk mematikan ulang'
             }
             style={{
-              background: 'none',
+              background: state.repeatMode !== 'off' ? 'rgba(29, 185, 84, 0.15)' : 'transparent',
               border: 'none',
-              color: state.repeatMode !== 'off' ? '#1db954' : '#888888',
-              fontSize: '16px',
+              color: state.repeatMode !== 'off' ? '#1db954' : '#a0a0a0',
               cursor: 'pointer',
-              padding: '6px',
-              transition: 'color 0.15s',
+              padding: '6px 8px',
+              borderRadius: '6px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '2px',
+              transition: 'all 0.15s ease',
             }}
             onMouseEnter={(e) => {
               if (state.repeatMode === 'off') e.currentTarget.style.color = '#ffffff';
+              else e.currentTarget.style.backgroundColor = 'rgba(29, 185, 84, 0.25)';
             }}
             onMouseLeave={(e) => {
-              if (state.repeatMode === 'off') e.currentTarget.style.color = '#888888';
+              if (state.repeatMode === 'off') e.currentTarget.style.color = '#a0a0a0';
+              else e.currentTarget.style.backgroundColor = 'rgba(29, 185, 84, 0.15)';
             }}
           >
-            {state.repeatMode === 'one' ? '🔂' : '🔁'}
+            <RepeatIcon mode={state.repeatMode} color={state.repeatMode !== 'off' ? '#1db954' : undefined} />
+            <span
+              style={{
+                width: '4px',
+                height: '4px',
+                borderRadius: '50%',
+                backgroundColor: '#1db954',
+                opacity: state.repeatMode !== 'off' ? 1 : 0,
+                transition: 'opacity 0.15s ease',
+              }}
+            />
           </button>
         </div>
 
