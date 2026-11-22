@@ -327,27 +327,46 @@ async def main():
         await inspect_queue("Uji 4.1: Search 'sajak usang kelas pekerja' -> Klik Baris 0")
 
         # =========================================================================
-        # UJI 5: Tambah ke Antrean Manual (onAddToQueue) vs Putar
+        # UJI 5: Tambah ke Antrean Manual (onAddToQueue) dengan Dialog Konfirmasi Duplikat
         # =========================================================================
-        print("\n--- Menguji Tambah ke Antrean Manual (onAddToQueue) ---")
+        print("\n--- Menguji Tambah ke Antrean Manual (onAddToQueue) & Dialog Duplikat ---")
+        # 5.1: Coba tambah lagu yang sedang diputar (sudah ada di antrean) -> harus muncul dialog konfirmasi
         await cdp_eval("""
             (function() {
                 const addBtns = document.querySelectorAll('.btn-add-to-queue');
                 if (addBtns.length > 0) addBtns[0].click();
             })()
         """)
-        await asyncio.sleep(1)
-        await inspect_queue("Uji 5.1: Tambah Manual Lagu yang Sama via .btn-add-to-queue")
+        await asyncio.sleep(0.8)
+        modal_visible = await cdp_eval("!!document.getElementById('modal-duplicate-queue')")
+        print(f"[REPRO] Modal konfirmasi duplikat antrean muncul: {modal_visible}")
 
-        # Tambah lagi lagu yang sama via .btn-add-to-queue
+        # Batalkan penambahan duplikat
+        await cdp_eval("""
+            (function() {
+                const btnCancel = document.getElementById('btn-cancel-duplicate-queue');
+                if (btnCancel) btnCancel.click();
+            })()
+        """)
+        await asyncio.sleep(0.5)
+        await inspect_queue("Uji 5.1: Batal Tambah Duplikat (Panjang Antrean Harusnya Tetap)")
+
+        # 5.2: Coba tambah lagi dan pilih "Tetap Tambahkan"
         await cdp_eval("""
             (function() {
                 const addBtns = document.querySelectorAll('.btn-add-to-queue');
                 if (addBtns.length > 0) addBtns[0].click();
             })()
         """)
-        await asyncio.sleep(1)
-        await inspect_queue("Uji 5.2: Tambah Manual KEDUA KALI Lagu yang Sama")
+        await asyncio.sleep(0.8)
+        await cdp_eval("""
+            (function() {
+                const btnConfirm = document.getElementById('btn-confirm-duplicate-queue');
+                if (btnConfirm) btnConfirm.click();
+            })()
+        """)
+        await asyncio.sleep(0.8)
+        await inspect_queue("Uji 5.2: Konfirmasi Tetap Tambah Duplikat (Panjang Antrean Naik +1)")
 
     finally:
         if ws:
