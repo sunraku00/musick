@@ -331,9 +331,9 @@ export const SearchPage: React.FC = () => {
 
   const handleTrackClick = (track: Track, index: number) => {
     if (results && results.tracks.length > 0) {
-      setQueue(results.tracks, index);
+      setQueue(results.tracks, index, { deduplicate: true });
     } else {
-      setQueue([track], 0);
+      setQueue([track], 0, { deduplicate: true });
     }
   };
 

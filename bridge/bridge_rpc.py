@@ -120,13 +120,26 @@ def handle_search(params):
     if raw_artists:
         top_artist_name = raw_artists[0].get('artist') or (raw_artists[0].get('artists') and raw_artists[0]['artists'][0].get('name')) or raw_artists[0].get('title')
 
+    VERSION_MARKER_REGEX = re.compile(
+        r'\b(live|remix|acoustic|akustik|cover|konser|unplugged|karaoke|instrumental|orchestra|orchestral|version|versi|mix)\b',
+        re.IGNORECASE
+    )
+    VIDEO_FLUFF_REGEX = re.compile(
+        r'[\(\[](?:official\s+(?:music\s+)?video|official\s+audio|audio|video|visualizer|lyric\s+video|lyrics|video\s+clip|clip\s+officiel)[\)\]]',
+        re.IGNORECASE
+    )
+
     tracks = []
     seen_vids = set()
-    seen_track_keys = set()
+    track_key_to_idx = {}
+    track_rtypes = {}
+
     for s in raw_songs:
         video_id = s.get('videoId')
         if not video_id or video_id in seen_vids:
             continue
+        current_rtype = s.get('resultType', 'song')
+
         artists = []
         for a in (s.get('artists') or []):
             a_name = a.get('name')
@@ -152,15 +165,20 @@ def handle_search(params):
 
         title_str = s.get('title', 'Unknown Title').strip()
         first_artist = artists[0]['name'] if artists else ''
+
         norm_title = re.sub(r'[\s\.\-_]+', '', title_str.lower())
         norm_artist = re.sub(r'[\s\.\-_]+', '', first_artist.lower())
-        track_key = f"{norm_title}::{norm_artist}"
-        if norm_title and norm_artist and track_key in seen_track_keys:
-            continue
 
-        seen_vids.add(video_id)
-        if norm_title and norm_artist:
-            seen_track_keys.add(track_key)
+        # Cek apakah judul mengandung penanda versi khusus (Live, Remix, Acoustic, dll.)
+        has_version_marker = bool(VERSION_MARKER_REGEX.search(title_str))
+        if has_version_marker:
+            # Versi khusus jangan digabungkan dengan versi studio standar
+            track_key = f"{norm_title}::{norm_artist}::{video_id}"
+        else:
+            # Bersihkan imbuhan video fluff seperti (Official Music Video), (Official Audio)
+            clean_title = VIDEO_FLUFF_REGEX.sub('', title_str).strip()
+            norm_clean = re.sub(r'[\s\.\-_]+', '', clean_title.lower()) or norm_title
+            track_key = f"{norm_clean}::{norm_artist}" if (norm_clean and norm_artist) else video_id
 
         album_obj = None
         if s.get('album'):
@@ -172,7 +190,7 @@ def handle_search(params):
         thumbs = s.get('thumbnails', [])
         cover_url = thumbs[-1].get('url') if thumbs else ''
 
-        tracks.append({
+        track_obj = {
             'id': f"ytmusic:{video_id}",
             'source': 'ytmusic',
             'sourceId': video_id,
@@ -182,7 +200,29 @@ def handle_search(params):
             'durationSec': parse_duration_to_sec(s.get('duration') or s.get('duration_seconds', 0)),
             'coverUrl': cover_url,
             'isAvailable': True,
-        })
+        }
+
+        if track_key in track_key_to_idx:
+            # Jika trek sudah ada: prioritaskan lagu pure audio ('song') di atas 'video'
+            existing_idx = track_key_to_idx[track_key]
+            existing_rtype = track_rtypes.get(existing_idx, 'song')
+            if existing_rtype == 'video' and current_rtype == 'song':
+                old_vid = tracks[existing_idx]['sourceId']
+                seen_vids.discard(old_vid)
+                if not track_obj['durationSec'] and tracks[existing_idx]['durationSec']:
+                    track_obj['durationSec'] = tracks[existing_idx]['durationSec']
+                if not track_obj['coverUrl'] and tracks[existing_idx]['coverUrl']:
+                    track_obj['coverUrl'] = tracks[existing_idx]['coverUrl']
+                tracks[existing_idx] = track_obj
+                track_rtypes[existing_idx] = 'song'
+                seen_vids.add(video_id)
+            continue
+
+        idx = len(tracks)
+        tracks.append(track_obj)
+        seen_vids.add(video_id)
+        track_key_to_idx[track_key] = idx
+        track_rtypes[idx] = current_rtype
 
     artists_list = []
     for a in raw_artists:

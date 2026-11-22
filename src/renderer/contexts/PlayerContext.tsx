@@ -15,7 +15,7 @@ interface PlayerContextValue {
   toggleMute: () => void;
   previous: () => void;
   next: () => void;
-  setQueue: (tracks: Track[], startIndex?: number) => void;
+  setQueue: (tracks: Track[], startIndex?: number, options?: { deduplicate?: boolean }) => void;
   playTrack: (track: Track, queueContext?: Track[]) => void;
   retryPlay: () => void;
   showToast: (msg: string) => void;
@@ -529,13 +529,13 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       hasUserInteractedRef.current = true;
       machine.next();
     },
-    setQueue: (tracks: Track[], startIndex = 0) => {
+    setQueue: (tracks: Track[], startIndex = 0, options?: { deduplicate?: boolean }) => {
       hasUserInteractedRef.current = true;
       const target = tracks[startIndex];
       if (target) {
         console.log(`[PlaybackTrace] Action=CLICKED, videoId=${target.sourceId || target.id}, title=${target.title}`);
       }
-      machine.setQueue(tracks, startIndex, 'user_click');
+      machine.setQueue(tracks, startIndex, 'user_click', options);
     },
     playTrack: (track: Track, queueContext?: Track[]) => {
       hasUserInteractedRef.current = true;

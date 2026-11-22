@@ -104,11 +104,12 @@ def measure_pws_mb():
         $pws = (Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "IDProcess = $pid_val").WorkingSetPrivate
         if ($pws) { $res += $pws }
     }
-    [math]::Round($res / 1MB, 2)
+    [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, "{0:F2}", ($res / 1MB))
     """
     res = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True)
     try:
-        return float(res.stdout.strip())
+        val_str = res.stdout.strip().replace(',', '.')
+        return float(val_str)
     except Exception:
         return 0.0
 

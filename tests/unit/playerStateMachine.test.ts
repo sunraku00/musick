@@ -635,15 +635,118 @@ describe('PlayerStateMachine Unit Tests', () => {
         mockTracks[2], // t3
       ];
 
-      sm.setQueue(duplicateList, 0);
+      sm.setQueue(duplicateList, 0, 'user_click', { deduplicate: true });
 
       const state = sm.getState();
-      // Dari 5 entri, hanya 3 trek unik (t1, t2, t3) yang masuk
+      // Dari 5 entri, hanya 3 trek unik (t1, t2, t3) yang masuk karena deduplikasi diaktifkan
       expect(state.queue.length).toBe(3);
       const titles = state.queue.map((t) => t.title);
       expect(titles).toEqual(['Lagu Pertama', 'Lagu Kedua', 'Lagu Ketiga']);
       expect(state.currentIndex).toBe(0);
       expect(state.currentTrack?.title).toBe('Lagu Pertama');
+    });
+
+    it('setQueue tanpa opsi deduplicate (mis. Playlist, Lagu Disukai) mempertahankan seluruh lagu ganda sesuai DB/keinginan pengguna', () => {
+      const sm = new PlayerStateMachine();
+      const duplicateList: Track[] = [
+        mockTracks[0], // t1
+        mockTracks[1], // t2
+        mockTracks[0], // t1 lagi (duplikat sah di playlist)
+        {
+          id: 'mock:t1_dup',
+          source: 'mock',
+          sourceId: 't1_dup',
+          title: 'Lagu Pertama',
+          artists: [{ id: 'mock:a1', name: 'Artis Satu' }],
+          durationSec: 180,
+        },
+        mockTracks[2], // t3
+      ];
+
+      // Panggilan default dari Playlist atau Lagu Disukai: deduplicate bernilai false/undefined
+      sm.setQueue(duplicateList, 2);
+
+      const state = sm.getState();
+      // Seluruh 5 entri WAJIB dipertahankan, tidak ada yang dibuang diam-diam
+      expect(state.queue.length).toBe(5);
+      expect(state.currentIndex).toBe(2);
+      expect(state.currentTrack?.id).toBe(mockTracks[0].id);
+      expect(state.queue.map((t) => t.title)).toEqual([
+        'Lagu Pertama',
+        'Lagu Kedua',
+        'Lagu Pertama',
+        'Lagu Pertama',
+        'Lagu Ketiga',
+      ]);
+    });
+
+    it('setQueue dengan opsi deduplicate mempertahankan versi penanda khusus (Live, Remix, Acoustic) sebagai entri terpisah', () => {
+      const sm = new PlayerStateMachine();
+      const mixedVersions: Track[] = [
+        {
+          id: 'mock:v1',
+          source: 'mock',
+          sourceId: 'v1',
+          title: 'Dan',
+          artists: [{ id: 'mock:so7', name: 'Sheila On 7' }],
+          durationSec: 280,
+        },
+        {
+          id: 'mock:v2',
+          source: 'mock',
+          sourceId: 'v2',
+          title: 'Dan (Live in Concert)',
+          artists: [{ id: 'mock:so7', name: 'Sheila On 7' }],
+          durationSec: 320,
+        },
+        {
+          id: 'mock:v3',
+          source: 'mock',
+          sourceId: 'v3',
+          title: 'Dan (Acoustic Version)',
+          artists: [{ id: 'mock:so7', name: 'Sheila On 7' }],
+          durationSec: 290,
+        },
+        {
+          id: 'mock:v4',
+          source: 'mock',
+          sourceId: 'v4',
+          title: 'Dan', // Duplikat studio persis
+          artists: [{ id: 'mock:so7', name: 'Sheila On 7' }],
+          durationSec: 280,
+        },
+      ];
+
+      sm.setQueue(mixedVersions, 0, 'user_click', { deduplicate: true });
+
+      const state = sm.getState();
+      // v1 (studio), v2 (live), v3 (acoustic) dipertahankan; v4 (duplikat studio) dibuang
+      expect(state.queue.length).toBe(3);
+      expect(state.queue.map((t) => t.title)).toEqual([
+        'Dan',
+        'Dan (Live in Concert)',
+        'Dan (Acoustic Version)',
+      ]);
+    });
+
+    it('toggleShuffle(false) memulihkan urutan asli antrean dan menjaga lagu yang sedang aktif pada indeks yang tepat', () => {
+      const sm = new PlayerStateMachine();
+      sm.setQueue(mockTracks, 1); // Putar t2
+      expect(sm.getState().currentIndex).toBe(1);
+
+      sm.setShuffle(true);
+      expect(sm.getState().isShuffled).toBe(true);
+      // Saat shuffle menyala, lagu yang sedang diputar ditaruh di indeks 0
+      expect(sm.getState().currentIndex).toBe(0);
+      expect(sm.getState().currentTrack?.id).toBe(mockTracks[1].id);
+
+      // Matikan shuffle: urutan asli dipulihkan
+      sm.setShuffle(false);
+      expect(sm.getState().isShuffled).toBe(false);
+      expect(sm.getState().queue.map((t) => t.id)).toEqual(mockTracks.map((t) => t.id));
+      // Indeks dikembalikan ke posisi t2 dalam urutan asli (indeks 1)
+      expect(sm.getState().currentIndex).toBe(1);
+      expect(sm.getState().currentTrack?.id).toBe(mockTracks[1].id);
     });
 
     it('setQueue mempertahankan status acak jika sebelumnya isShuffled bernilai true', () => {

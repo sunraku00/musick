@@ -159,12 +159,14 @@ export class PlayerStateMachine {
 
   /**
    * Setel antrean baru dan mulai memutar lagu pada indeks yang ditentukan (default: 0).
-   * Menjamin deduplikasi trek otomatis (mis. dari hasil pencarian) dan mempertahankan status acak.
+   * Parameter options.deduplicate menentukan apakah deduplikasi dilakukan (hanya untuk antrean Pencarian).
+   * Untuk Playlist, Lagu Disukai, dan Album: duplikat dipertahankan sepenuhnya sesuai DB / pilihan pengguna.
    */
   setQueue(
     tracks: Track[],
     startIndex = 0,
-    selectionType: 'user_click' | 'natural_transition' | 'user_nav' = 'user_click'
+    selectionType: 'user_click' | 'natural_transition' | 'user_nav' = 'user_click',
+    options?: { deduplicate?: boolean }
   ): void {
     if (!tracks || tracks.length === 0) {
       this.queue = [];
@@ -193,42 +195,55 @@ export class PlayerStateMachine {
     }
 
     const safeStartIndex = Math.max(0, Math.min(startIndex, validTracks.length - 1));
-    const targetTrack = validTracks[safeStartIndex];
-    const targetKey = targetTrack.sourceId || targetTrack.id;
 
-    // Deduplikasi ketat: jangan masukkan videoId atau lagu dengan judul+artis identik lebih dari sekali
-    const seenKeys = new Set<string>();
-    const seenTitles = new Set<string>();
-    const deduplicated: Track[] = [];
+    let finalTracks: Track[];
+    let targetIndex: number;
 
-    // Pastikan targetTrack selalu masuk
-    for (let i = 0; i < validTracks.length; i++) {
-      const t = validTracks[i];
-      const key = t.sourceId || t.id;
-      const firstArtist = t.artists && t.artists.length > 0 ? t.artists[0].name : '';
-      const normTitle = (t.title || '').trim().toLowerCase().replace(/[\s.\-_]+/g, '');
-      const normArtist = firstArtist.trim().toLowerCase().replace(/[\s.\-_]+/g, '');
-      const titleKey = normTitle && normArtist ? `${normTitle}::${normArtist}` : '';
+    if (options?.deduplicate) {
+      // Deduplikasi scoped: KHUSUS untuk antrean yang dibentuk dari hasil Pencarian
+      const targetTrack = validTracks[safeStartIndex];
+      const targetKey = targetTrack.sourceId || targetTrack.id;
 
-      const isTarget = i === safeStartIndex || key === targetKey;
+      const seenKeys = new Set<string>();
+      const seenTitles = new Set<string>();
+      const deduplicated: Track[] = [];
 
-      if (!seenKeys.has(key) && (!titleKey || !seenTitles.has(titleKey) || isTarget)) {
-        seenKeys.add(key);
-        if (titleKey) seenTitles.add(titleKey);
-        deduplicated.push(t);
+      for (let i = 0; i < validTracks.length; i++) {
+        const t = validTracks[i];
+        const key = t.sourceId || t.id;
+        const firstArtist = t.artists && t.artists.length > 0 ? t.artists[0].name : '';
+        const normTitle = (t.title || '').trim().toLowerCase().replace(/[\s.\-_]+/g, '');
+        const normArtist = firstArtist.trim().toLowerCase().replace(/[\s.\-_]+/g, '');
+
+        // Versi khusus (Live, Remix, Acoustic, Cover, Konser) TIDAK boleh dibuang sebagai duplikat lagu studio
+        const hasVersionMarker = /(?:live|remix|acoustic|akustik|cover|konser|unplugged|karaoke|instrumental|orchestra|orchestral|version|versi|mix)/i.test(t.title || '');
+        const titleKey = normTitle && normArtist ? (hasVersionMarker ? `${normTitle}::${normArtist}::${key}` : `${normTitle}::${normArtist}`) : '';
+
+        const isTarget = i === safeStartIndex || key === targetKey;
+
+        if (!seenKeys.has(key) && (!titleKey || !seenTitles.has(titleKey) || isTarget)) {
+          seenKeys.add(key);
+          if (titleKey) seenTitles.add(titleKey);
+          deduplicated.push(t);
+        }
       }
+
+      finalTracks = deduplicated;
+      targetIndex = finalTracks.findIndex((t) => (t.sourceId || t.id) === targetKey);
+      if (targetIndex < 0) targetIndex = 0;
+    } else {
+      // Sumber lain (Playlist, Lagu Disukai, Album, Antrean Pengguna):
+      // JANGAN deduplikasi! Pertahankan seluruh entri lagu sesuai database/pilihan pengguna.
+      finalTracks = [...validTracks];
+      targetIndex = safeStartIndex;
     }
 
-    const items: PlayerTrackItem[] = deduplicated.map((t, idx) => ({
+    const items: PlayerTrackItem[] = finalTracks.map((t, idx) => ({
       ...t,
-      originalPosition: idx,
+      originalPosition: (t as any).originalPosition ?? idx,
     }));
 
     this.originalQueue = [...items];
-
-    // Temukan target di dalam deduplicated items
-    let targetIndex = items.findIndex((t) => (t.sourceId || t.id) === targetKey);
-    if (targetIndex < 0) targetIndex = 0;
 
     if (this.isShuffled) {
       // Jika mode acak sedang aktif, pertahankan status acak (jangan dimatikan paksa)
@@ -593,10 +608,11 @@ export class PlayerStateMachine {
       if (currentTrack) {
         const foundIdx = this.queue.findIndex(
           (t) =>
-            t.id === currentTrack.id &&
-            (t.originalPosition === currentTrack.originalPosition || t.title === currentTrack.title)
+            t.originalPosition !== undefined &&
+            t.originalPosition === (currentTrack as any).originalPosition
         );
-        this.currentIndex = foundIdx >= 0 ? foundIdx : 0;
+        this.currentIndex = foundIdx >= 0 ? foundIdx : this.queue.findIndex((t) => t.id === currentTrack.id);
+        if (this.currentIndex < 0) this.currentIndex = 0;
       }
     }
 
