@@ -23,8 +23,7 @@ os.environ["MUSICK_TEST_HARNESS"] = "1"
 
 
 TARGET_EXE = r"D:\test-install-musick\Musick.exe"
-APPDATA = os.environ.get("APPDATA", "")
-STATUS_FILE = os.path.join(APPDATA, "Musick", "runtime-status.json")
+STATUS_FILE = os.path.join(ISOLATED_USER_DATA, "runtime-status.json")
 
 def main():
     print("=== SMOKE TEST BINARY RILIS (TANPA HARNESS) ===")
@@ -43,11 +42,12 @@ def main():
         except Exception as e:
             print(f"[WARN] Gagal menghapus status file lama: {e}")
 
-    # 2. Siapkan env bersih tanpa variabel uji
+    # 2. Siapkan env bersih tanpa variabel uji, tetap memakai profil terisolasi
     clean_env = os.environ.copy()
     clean_env.pop("MUSICK_SOURCE", None)
     clean_env.pop("MUSICK_TEST_HARNESS", None)
     clean_env.pop("ELECTRON_RUN_AS_NODE", None)
+    clean_env["MUSICK_USER_DATA"] = ISOLATED_USER_DATA
 
     # 3. Jalankan Musick.exe tanpa argumen apa pun
     print("[INFO] Meluncurkan Musick.exe murni tanpa argumen...")

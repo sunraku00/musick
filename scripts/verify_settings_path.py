@@ -69,8 +69,10 @@ async def check_path(mode="isolated"):
                 print("  - User data path:", res.get("dataPath"))
                 break
 
-    proc.kill()
-    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
+    try:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+    except Exception:
+        proc.kill()
 
 async def main():
     await check_path(mode="isolated")
