@@ -14,7 +14,8 @@ ISOLATED_USER_DATA = os.path.join(tempfile.gettempdir(), "musick_iso_bench_mem_e
 os.makedirs(ISOLATED_USER_DATA, exist_ok=True)
 
 def measure_pws_mb(target_pid):
-    cmd = f'Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object {{ ($_.Name -like "*Musick*") -or ($_.Name -like "*python*") }} | Measure-Object -Property WorkingSetPrivate -Sum | Select-Object -ExpandProperty Sum'
+    my_pid = os.getpid()
+    cmd = f'Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object {{ ($_.Name -like "*Musick*") -or ($_.Name -like "*python*" -and $_.IDProcess -ne {my_pid}) }} | Measure-Object -Property WorkingSetPrivate -Sum | Select-Object -ExpandProperty Sum'
     res = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True)
     try:
         total_bytes = int(res.stdout.strip())
@@ -23,7 +24,8 @@ def measure_pws_mb(target_pid):
         return 0.0
 
 def count_processes():
-    cmd = 'Get-Process | Where-Object { ($_.Name -like "*Musick*") -or ($_.Name -like "*python*") } | Measure-Object | Select-Object -ExpandProperty Count'
+    my_pid = os.getpid()
+    cmd = f'Get-Process | Where-Object {{ ($_.Name -like "*Musick*") -or ($_.Name -like "*python*" -and $_.Id -ne {my_pid}) }} | Measure-Object | Select-Object -ExpandProperty Count'
     res = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True)
     try:
         return int(res.stdout.strip())
@@ -203,7 +205,7 @@ async def run_memory_measurements():
 
 async def run_endurance_test():
     print("\n=== UJI KETAHANAN 30 LAGU BERTURUT-TURUT DENGAN PREFETCH AKTIF ===")
-    with open("scripts/real_songs_catalog.json", "r", encoding="utf-8") as f:
+    with open("scripts/verified_songs_50.json", "r", encoding="utf-8") as f:
         catalog = json.load(f)
 
     # Ambil 30 lagu nyata
@@ -251,6 +253,7 @@ async def run_endurance_test():
                 "sourceId": s["id"],
                 "title": s["title"],
                 "artist": s["artist"],
+                "artists": [{"id": f"ytmusic:{s['artist']}", "name": s["artist"]}],
                 "durationSec": s["sec"],
             })
 

@@ -1,0 +1,541 @@
+[
+  {
+    "id": "kI_lK1hvjgs",
+    "title": "Bila Kau Tak Disampingku",
+    "artist": "Sheila On 7",
+    "sec": 257,
+    "dur": "4:17"
+  },
+  {
+    "id": "k1BfsO0mxWQ",
+    "title": "Dan...",
+    "artist": "Sheila On 7",
+    "sec": 289,
+    "dur": "4:49"
+  },
+  {
+    "id": "2fcoKwfNNsE",
+    "title": "Berhenti Berharap",
+    "artist": "Sheila On 7",
+    "sec": 342,
+    "dur": "5:42"
+  },
+  {
+    "id": "Qu4QWfa-yX4",
+    "title": "Sebuah Kisah Klasik",
+    "artist": "Sheila On 7",
+    "sec": 243,
+    "dur": "4:03"
+  },
+  {
+    "id": "aTuDkr5AtG8",
+    "title": "Buat Aku Tersenyum",
+    "artist": "Sheila On 7",
+    "sec": 189,
+    "dur": "3:09"
+  },
+  {
+    "id": "siFFn1P9iZA",
+    "title": "Yang Terlewatkan",
+    "artist": "Sheila On 7",
+    "sec": 251,
+    "dur": "4:11"
+  },
+  {
+    "id": "Y90xQ-bxkWU",
+    "title": "Sephia",
+    "artist": "Sheila On 7",
+    "sec": 296,
+    "dur": "4:56"
+  },
+  {
+    "id": "ZHm9iY5ObQ4",
+    "title": "Kita",
+    "artist": "Sheila On 7",
+    "sec": 277,
+    "dur": "4:37"
+  },
+  {
+    "id": "LOzT38UYx3E",
+    "title": "Tunjuk Satu Bintang",
+    "artist": "Sheila On 7",
+    "sec": 260,
+    "dur": "4:20"
+  },
+  {
+    "id": "nSPj50gQ_m4",
+    "title": "Seberapa Pantas",
+    "artist": "Sheila On 7",
+    "sec": 242,
+    "dur": "4:02"
+  },
+  {
+    "id": "kitkOTxGfjI",
+    "title": "Separuh Nafas",
+    "artist": "Dewa 19",
+    "sec": 223,
+    "dur": "3:43"
+  },
+  {
+    "id": "YKK5_OQiEa4",
+    "title": "Kangen",
+    "artist": "Dewa 19",
+    "sec": 304,
+    "dur": "5:04"
+  },
+  {
+    "id": "FhLOtF1rEag",
+    "title": "Satu",
+    "artist": "Dewa 19",
+    "sec": 287,
+    "dur": "4:47"
+  },
+  {
+    "id": "5a0EkeqWNBs",
+    "title": "Aku Milikmu",
+    "artist": "Dewa 19",
+    "sec": 333,
+    "dur": "5:33"
+  },
+  {
+    "id": "6S3jYdTsZy4",
+    "title": "Arjuna",
+    "artist": "Dewa 19",
+    "sec": 314,
+    "dur": "5:14"
+  },
+  {
+    "id": "zJT-to7qlZA",
+    "title": "Pangeran Cinta",
+    "artist": "Dewa 19",
+    "sec": 281,
+    "dur": "4:41"
+  },
+  {
+    "id": "T79fB4dkLXM",
+    "title": "Pupus",
+    "artist": "Dewa 19",
+    "sec": 306,
+    "dur": "5:06"
+  },
+  {
+    "id": "CP_10JrktfM",
+    "title": "Mistikus Cinta",
+    "artist": "Dewa 19",
+    "sec": 338,
+    "dur": "5:38"
+  },
+  {
+    "id": "IE0O1Vhoju0",
+    "title": "Separuh Nafas [Brutal Maximal] (feat. Virzha & Marcello Tahitoe)",
+    "artist": "Dewa 19",
+    "sec": 291,
+    "dur": "4:51"
+  },
+  {
+    "id": "iwRA5M1etaQ",
+    "title": "Selimut Hati",
+    "artist": "Dewa 19",
+    "sec": 279,
+    "dur": "4:39"
+  },
+  {
+    "id": "5F28ye50-Kc",
+    "title": "Teh Hijau",
+    "artist": "Tulus",
+    "sec": 213,
+    "dur": "3:33"
+  },
+  {
+    "id": "qrnJL6P-QqQ",
+    "title": "Jatuh Suka",
+    "artist": "Tulus",
+    "sec": 235,
+    "dur": "3:55"
+  },
+  {
+    "id": "E7kHvjvU6JY",
+    "title": "Hati-Hati di Jalan",
+    "artist": "Tulus",
+    "sec": 242,
+    "dur": "4:02"
+  },
+  {
+    "id": "1RrF6Ee_io0",
+    "title": "Monokrom",
+    "artist": "Tulus",
+    "sec": 215,
+    "dur": "3:35"
+  },
+  {
+    "id": "w3hC_3abC5c",
+    "title": "Tujuh Belas",
+    "artist": "Tulus",
+    "sec": 255,
+    "dur": "4:15"
+  },
+  {
+    "id": "-1SDiC-mfdo",
+    "title": "Manusia Kuat",
+    "artist": "Tulus",
+    "sec": 185,
+    "dur": "3:05"
+  },
+  {
+    "id": "jJYI38R7nKk",
+    "title": "Ruang Sendiri",
+    "artist": "Tulus",
+    "sec": 270,
+    "dur": "4:30"
+  },
+  {
+    "id": "qo2jyP5Y6jw",
+    "title": "Teman Hidup",
+    "artist": "Tulus",
+    "sec": 223,
+    "dur": "3:43"
+  },
+  {
+    "id": "8siy2OVlE6Q",
+    "title": "Bintang Kejora (feat. Shella Marcela)",
+    "artist": "Tulus",
+    "sec": 273,
+    "dur": "4:33"
+  },
+  {
+    "id": "RXGfxZAyXHU",
+    "title": "Serba Salah",
+    "artist": "Tulus",
+    "sec": 297,
+    "dur": "4:57"
+  },
+  {
+    "id": "hGDOkc1bTWA",
+    "title": "Tak Lagi Sama",
+    "artist": "Noah Band",
+    "sec": 316,
+    "dur": "5:16"
+  },
+  {
+    "id": "tstwxIh6xJw",
+    "title": "Separuh Aku",
+    "artist": "Noah Band",
+    "sec": 267,
+    "dur": "4:27"
+  },
+  {
+    "id": "tBnbDO1yFJo",
+    "title": "Bintang di Surga",
+    "artist": "Noah Band",
+    "sec": 305,
+    "dur": "5:05"
+  },
+  {
+    "id": "F1DC29GJI0I",
+    "title": "Dunia Yang Terlupa",
+    "artist": "Noah Band",
+    "sec": 210,
+    "dur": "3:30"
+  },
+  {
+    "id": "N9CuuHj2kM4",
+    "title": "Kita Tertawa",
+    "artist": "Noah Band",
+    "sec": 204,
+    "dur": "3:24"
+  },
+  {
+    "id": "6av_5aIeEOU",
+    "title": "Menemaniku",
+    "artist": "Noah Band",
+    "sec": 212,
+    "dur": "3:32"
+  },
+  {
+    "id": "RiDw1x-EJnA",
+    "title": "Menunggu Pagi",
+    "artist": "Noah Band",
+    "sec": 305,
+    "dur": "5:05"
+  },
+  {
+    "id": "HgAbq-fJQqU",
+    "title": "Hidup Untukmu, Mati Tanpamu",
+    "artist": "Noah Band",
+    "sec": 323,
+    "dur": "5:23"
+  },
+  {
+    "id": "zPImzktSfVA",
+    "title": "Mungkin Nanti",
+    "artist": "Noah Band",
+    "sec": 269,
+    "dur": "4:29"
+  },
+  {
+    "id": "90-TlC6_j5g",
+    "title": "Demi Kita",
+    "artist": "Noah Band",
+    "sec": 246,
+    "dur": "4:06"
+  },
+  {
+    "id": "bqu7e1zrLwg",
+    "title": "Ku Katakan Dengan Indah",
+    "artist": "Peterpan",
+    "sec": 335,
+    "dur": "5:35"
+  },
+  {
+    "id": "KPqqUkI2CGs",
+    "title": "Menghapus Jejakmu",
+    "artist": "Peterpan",
+    "sec": 185,
+    "dur": "3:05"
+  },
+  {
+    "id": "eDeuUtKb3Lk",
+    "title": "Walau Habis Terang",
+    "artist": "Peterpan",
+    "sec": 218,
+    "dur": "3:38"
+  },
+  {
+    "id": "pyeCtmTKUPc",
+    "title": "Yang Terdalam",
+    "artist": "Peterpan",
+    "sec": 200,
+    "dur": "3:20"
+  },
+  {
+    "id": "b3oOzsWjdvU",
+    "title": "Ada Apa Denganmu",
+    "artist": "Peterpan",
+    "sec": 281,
+    "dur": "4:41"
+  },
+  {
+    "id": "QkngkxUpFd0",
+    "title": "Ku Katakan Dengan Indah",
+    "artist": "Peterpan",
+    "sec": 372,
+    "dur": "6:12"
+  },
+  {
+    "id": "WH2CpF9n0jQ",
+    "title": "Sampai Mati",
+    "artist": "Peterpan",
+    "sec": 272,
+    "dur": "4:32"
+  },
+  {
+    "id": "wrrFOKZXE8M",
+    "title": "Jatuh Hati",
+    "artist": "Raisa",
+    "sec": 208,
+    "dur": "3:28"
+  },
+  {
+    "id": "Odz24su0oYA",
+    "title": "Bila",
+    "artist": "Raisa",
+    "sec": 257,
+    "dur": "4:17"
+  },
+  {
+    "id": "EOm5DY0a8rY",
+    "title": "Tetap Bukan Kamu (feat. Rony Parulian)",
+    "artist": "Raisa",
+    "sec": 257,
+    "dur": "4:17"
+  },
+  {
+    "id": "UnHPk4yyPVQ",
+    "title": "Kali Kedua",
+    "artist": "Raisa",
+    "sec": 258,
+    "dur": "4:18"
+  },
+  {
+    "id": "Db1cRp6TXDw",
+    "title": "Apalah (Arti Menunggu)",
+    "artist": "Raisa",
+    "sec": 215,
+    "dur": "3:35"
+  },
+  {
+    "id": "_VILPaP1bwk",
+    "title": "Usai Di Sini",
+    "artist": "Raisa",
+    "sec": 284,
+    "dur": "4:44"
+  },
+  {
+    "id": "QnctV1l8p90",
+    "title": "Tak Berharap Lagi",
+    "artist": "Raisa",
+    "sec": 238,
+    "dur": "3:58"
+  },
+  {
+    "id": "f8UimvGt46s",
+    "title": "Awal Kisah Selamanya (feat. Barsena Bestandhi)",
+    "artist": "Raisa",
+    "sec": 291,
+    "dur": "4:51"
+  },
+  {
+    "id": "6ODTXJ-6s5Y",
+    "title": "Mantan Terindah",
+    "artist": "Raisa",
+    "sec": 209,
+    "dur": "3:29"
+  },
+  {
+    "id": "CnfBK3ZFP4k",
+    "title": "Biarkanlah",
+    "artist": "Raisa",
+    "sec": 228,
+    "dur": "3:48"
+  },
+  {
+    "id": "zMqmBjdaFg4",
+    "title": "Aku Yang Tersakiti",
+    "artist": "Judika",
+    "sec": 243,
+    "dur": "4:03"
+  },
+  {
+    "id": "iQ1DdygttiQ",
+    "title": "Jikalau Kau Cinta",
+    "artist": "Judika",
+    "sec": 243,
+    "dur": "4:03"
+  },
+  {
+    "id": "j_13qW2EYj8",
+    "title": "Bagaimana Kalau Aku Tidak Baik Baik Saja",
+    "artist": "Judika",
+    "sec": 232,
+    "dur": "3:52"
+  },
+  {
+    "id": "1XZiECettw8",
+    "title": "Tenang",
+    "artist": "Judika",
+    "sec": 298,
+    "dur": "4:58"
+  },
+  {
+    "id": "6J3n393Rptk",
+    "title": "Cinta Karena Cinta",
+    "artist": "Judika",
+    "sec": 232,
+    "dur": "3:52"
+  },
+  {
+    "id": "zCMiAIz8aIs",
+    "title": "Bukan Dia Tapi Aku",
+    "artist": "Judika",
+    "sec": 277,
+    "dur": "4:37"
+  },
+  {
+    "id": "9suZG-ESUI0",
+    "title": "Maukah Kau Menikah Denganku?",
+    "artist": "Judika",
+    "sec": 253,
+    "dur": "4:13"
+  },
+  {
+    "id": "l2Rm1AmUFvU",
+    "title": "Mama Papa Larang",
+    "artist": "Judika",
+    "sec": 240,
+    "dur": "4:00"
+  },
+  {
+    "id": "zVse3IRvIuI",
+    "title": "Sampai Kau Jadi Milikku",
+    "artist": "Judika",
+    "sec": 197,
+    "dur": "3:17"
+  },
+  {
+    "id": "6e1U3udzBI8",
+    "title": "Bukan Karena Tak Cinta",
+    "artist": "Judika",
+    "sec": 259,
+    "dur": "4:19"
+  },
+  {
+    "id": "utuN0BHd6PE",
+    "title": "Semua Tak Sama",
+    "artist": "Padi Band",
+    "sec": 340,
+    "dur": "5:40"
+  },
+  {
+    "id": "F2y17Tvs9XE",
+    "title": "Begitu Indah",
+    "artist": "Padi Band",
+    "sec": 309,
+    "dur": "5:09"
+  },
+  {
+    "id": "A1q4ozHbphQ",
+    "title": "Menanti Sebuah Jawaban",
+    "artist": "Padi Band",
+    "sec": 276,
+    "dur": "4:36"
+  },
+  {
+    "id": "CTkL5z0te5g",
+    "title": "Kau Malaikatku",
+    "artist": "Padi Band",
+    "sec": 261,
+    "dur": "4:21"
+  },
+  {
+    "id": "I5rqWnzySFE",
+    "title": "Sesuatu Yang Indah",
+    "artist": "Padi Band",
+    "sec": 350,
+    "dur": "5:50"
+  },
+  {
+    "id": "KG2OhIzBYak",
+    "title": "Rapuh",
+    "artist": "Padi Band",
+    "sec": 328,
+    "dur": "5:28"
+  },
+  {
+    "id": "zLpKk-DDRWY",
+    "title": "Beginikah Rasanya",
+    "artist": "Padi Band",
+    "sec": 255,
+    "dur": "4:15"
+  },
+  {
+    "id": "nTv5mUYB-As",
+    "title": "Rencana Besar",
+    "artist": "Padi Band",
+    "sec": 264,
+    "dur": "4:24"
+  },
+  {
+    "id": "A9wht6DC5oQ",
+    "title": "Saksi Gitar Tua",
+    "artist": "Padi Band",
+    "sec": 236,
+    "dur": "3:56"
+  },
+  {
+    "id": "hNwjPgbOeW4",
+    "title": "Mahadewi",
+    "artist": "Padi Band",
+    "sec": 252,
+    "dur": "4:12"
+  }
+]

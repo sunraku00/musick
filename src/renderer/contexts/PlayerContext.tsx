@@ -263,9 +263,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
           const track = event.state.currentTrack;
           if (track) {
+            const artistNames = track.artists && Array.isArray(track.artists)
+              ? track.artists.map((a) => a.name).join(', ')
+              : ((track as any).artist || ID_STRINGS.player.unknownArtist);
             navigator.mediaSession.metadata = new MediaMetadata({
               title: track.title,
-              artist: track.artists.map((a) => a.name).join(', ') || ID_STRINGS.player.unknownArtist,
+              artist: artistNames || ID_STRINGS.player.unknownArtist,
               album: track.album?.title || '',
               artwork: track.coverUrl
                 ? [
@@ -275,7 +278,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   ]
                 : [],
             });
-            console.log(`[PlaybackTrace] Action=BAR_METADATA, title=${track.title}, artist=${track.artists.map((a) => a.name).join(', ')}`);
+            console.log(`[PlaybackTrace] Action=BAR_METADATA, title=${track.title}, artist=${artistNames}`);
             navigator.mediaSession.playbackState = event.state.status === 'playing' ? 'playing' : 'paused';
           } else {
             navigator.mediaSession.metadata = null;

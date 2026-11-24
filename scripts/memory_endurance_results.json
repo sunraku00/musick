@@ -1,0 +1,247 @@
+{
+  "memory_prd_3_runs": [
+    {
+      "cond_a": {
+        "pws_mb": 123.2,
+        "proc_count": 6
+      },
+      "cond_b": {
+        "pws_mb": 149.51,
+        "proc_count": 7
+      },
+      "cond_c": {
+        "pws_mb": 145.14,
+        "proc_count": 7
+      },
+      "cond_d": {
+        "pws_mb": 146.98,
+        "proc_count": 7
+      }
+    },
+    {
+      "cond_a": {
+        "pws_mb": 125.69,
+        "proc_count": 6
+      },
+      "cond_b": {
+        "pws_mb": 152.02,
+        "proc_count": 7
+      },
+      "cond_c": {
+        "pws_mb": 180.45,
+        "proc_count": 7
+      },
+      "cond_d": {
+        "pws_mb": 179.86,
+        "proc_count": 7
+      }
+    },
+    {
+      "cond_a": {
+        "pws_mb": 122.68,
+        "proc_count": 6
+      },
+      "cond_b": {
+        "pws_mb": 149.48,
+        "proc_count": 7
+      },
+      "cond_c": {
+        "pws_mb": 178.23,
+        "proc_count": 7
+      },
+      "cond_d": {
+        "pws_mb": 177.6,
+        "proc_count": 7
+      }
+    }
+  ],
+  "endurance_30_songs": {
+    "total_songs": 30,
+    "success_count": 30,
+    "rate_limited_count": 0,
+    "blocked_count": 0,
+    "resolve_error_count": 0,
+    "items": [
+      {
+        "index": 1,
+        "title": "Bila Kau Tak Disampingku",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 2,
+        "title": "Dan...",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 3,
+        "title": "Berhenti Berharap",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 4,
+        "title": "Sebuah Kisah Klasik",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 5,
+        "title": "Buat Aku Tersenyum",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 6,
+        "title": "Yang Terlewatkan",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 7,
+        "title": "Sephia",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 8,
+        "title": "Kita",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 9,
+        "title": "Tunjuk Satu Bintang",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 10,
+        "title": "Seberapa Pantas",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 11,
+        "title": "Separuh Nafas",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 12,
+        "title": "Kangen",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 13,
+        "title": "Satu",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 14,
+        "title": "Aku Milikmu",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 15,
+        "title": "Arjuna",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 16,
+        "title": "Pangeran Cinta",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 17,
+        "title": "Pupus",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 18,
+        "title": "Mistikus Cinta",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 19,
+        "title": "Separuh Nafas [Brutal Maximal] (feat. Virzha & Marcello Tahitoe)",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 20,
+        "title": "Selimut Hati",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 21,
+        "title": "Teh Hijau",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 22,
+        "title": "Jatuh Suka",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 23,
+        "title": "Hati-Hati di Jalan",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 24,
+        "title": "Monokrom",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 25,
+        "title": "Tujuh Belas",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 26,
+        "title": "Manusia Kuat",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 27,
+        "title": "Ruang Sendiri",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 28,
+        "title": "Teman Hidup",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 29,
+        "title": "Bintang Kejora (feat. Shella Marcela)",
+        "status": "playing",
+        "error": null
+      },
+      {
+        "index": 30,
+        "title": "Serba Salah",
+        "status": "playing",
+        "error": null
+      }
+    ]
+  }
+}
