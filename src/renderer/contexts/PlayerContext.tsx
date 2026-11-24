@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { PlayerStateMachine, isValidTrackForPlayback, type PlayerState, type RepeatMode } from '../../shared/playerStateMachine';
+import { evaluatePrefetchDecision } from '../../shared/prefetchPolicy';
 import type { Track } from '../../shared/types';
 import { ID_STRINGS } from '../../shared/i18n/id';
 import { useToast } from './ToastContext';
@@ -88,6 +89,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
 
     audio.addEventListener('ended', () => {
+      (window as any).__lastEndedTimestamp = performance.now();
       clearStalledTimer();
       machine.handleTrackEnded();
     });
@@ -315,15 +317,17 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
           }, 2000);
 
+          const tPlayStart = performance.now();
           const resolvePromise = api.resolveStream(videoId);
           const timeoutPromise = new Promise<never>((_, reject) => {
             timeoutHandle = setTimeout(() => {
-              const timeoutErr = new MusicSourceError('TIMEOUT', 'Waktu penyelesaian stream audio melebihi batas (10 detik)');
+              const timeoutErr = new MusicSourceError('TIMEOUT', 'Waktu penyelesaian stream audio melebihi batas (15 detik)');
               reject(timeoutErr);
-            }, 10000);
+            }, 15000);
           });
 
           const stream = await Promise.race([resolvePromise, timeoutPromise]);
+          const resolveDurationMs = performance.now() - tPlayStart;
           if (timeoutHandle) clearTimeout(timeoutHandle);
           if (warmingTimer) clearTimeout(warmingTimer);
 
@@ -337,8 +341,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
           if (audioRef.current) {
             console.log(`[PlaybackTrace] Action=ATTACH_AUDIO, playRequestId=${event.playRequestId}, videoId=${videoId}`);
+            const t0Attach = performance.now();
             audioRef.current.src = stream.url;
             audioRef.current.currentTime = event.startPositionSec || 0;
+            const attachMs = performance.now() - t0Attach;
 
             // Jika pengguna menjeda saat pemuatan sedang berjalan, jangan putar audio
             if (machine.getState().status === 'paused') {
@@ -346,8 +352,36 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               return;
             }
 
+            const tPlayAttempt = performance.now();
             audioRef.current.play().catch((e) => console.warn('Auto-play blocked or delayed:', e.message));
             machine.onStreamResolved(event.playRequestId);
+
+            const onAudioPlaying = () => {
+              const soundStartMs = performance.now() - tPlayAttempt;
+              const totalClickToSoundMs = performance.now() - tPlayStart;
+              const endedTs = (window as any).__lastEndedTimestamp;
+              const transitionLatencyMs = endedTs ? Math.round(performance.now() - endedTs) : undefined;
+              if (endedTs) {
+                (window as any).__lastTransitionLatencyMs = transitionLatencyMs;
+                (window as any).__lastEndedTimestamp = null;
+              }
+
+              (window as any).__lastPlaybackTiming = {
+                playRequestId: event.playRequestId,
+                videoId,
+                totalClickToSoundMs: Math.round(totalClickToSoundMs),
+                resolveDurationMs: Math.round(resolveDurationMs),
+                bridgeQueueWaitMs: Math.round((stream as any).bridgeQueueWaitMs || 0),
+                extractMs: Math.round((stream as any).extractMs || 0),
+                attachMs: Math.round(attachMs),
+                soundStartMs: Math.round(soundStartMs),
+                fromCache: Boolean((stream as any).fromCache),
+                transitionLatencyMs,
+              };
+              console.log('[PlaybackTiming]', JSON.stringify((window as any).__lastPlaybackTiming));
+              audioRef.current?.removeEventListener('playing', onAudioPlaying);
+            };
+            audioRef.current.addEventListener('playing', onAudioPlaying);
           }
         } catch (err: any) {
           if (timeoutHandle) clearTimeout(timeoutHandle);
@@ -420,33 +454,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Optimasi B3: Prefetch stream lagu berikutnya di latar belakang saat lagu sedang berjalan
   useEffect(() => {
-    // 1. Guardrail: Hanya saat lagu sedang aktif memutar ('playing')
-    if (state.status !== 'playing' || !state.currentTrack || state.queue.length <= 1) {
-      return;
-    }
+    const decision = evaluatePrefetchDecision(state, prefetchedTrackIdRef.current);
 
-    // 2. Tentukan lagu berikutnya dalam antrean
-    const nextIndex = state.currentIndex + 1;
-    let nextTrack: Track | undefined;
-    if (nextIndex < state.queue.length) {
-      nextTrack = state.queue[nextIndex];
-    } else if (state.repeatMode === 'all' && state.queue.length > 0) {
-      nextTrack = state.queue[0];
-    }
+    if (decision.shouldPrefetch && decision.nextTrack && !isPrefetchingRef.current) {
+      const nextTrack = decision.nextTrack;
+      const nextVideoId = nextTrack.sourceId || (nextTrack.id.startsWith('ytmusic:') ? nextTrack.id.slice(8) : nextTrack.id);
 
-    if (!nextTrack) return;
-    const nextVideoId = nextTrack.sourceId || (nextTrack.id.startsWith('ytmusic:') ? nextTrack.id.slice(8) : nextTrack.id);
-    if (!nextVideoId || prefetchedTrackIdRef.current === nextVideoId) {
-      return;
-    }
-
-    // 3. Guardrail pemicu: ketika sisa 60 detik atau telah memutar minimal 50% lagu (atau >15s jika durasi tidak diketahui)
-    const duration = state.currentTrack.durationSec || 0;
-    const shouldPrefetch =
-      (duration > 0 && (state.positionSec >= duration * 0.5 || (duration - state.positionSec) <= 60)) ||
-      (duration === 0 && state.positionSec >= 15);
-
-    if (shouldPrefetch && !isPrefetchingRef.current) {
       prefetchedTrackIdRef.current = nextVideoId;
       isPrefetchingRef.current = true;
       console.log(`[PlayerContext] [B3 Prefetch] Menyiapkan stream lagu berikutnya: '${nextTrack.title}' (${nextVideoId})`);
@@ -455,9 +468,17 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ? window.musicApi.prefetchStream(nextVideoId)
         : window.musicApi?.resolveStream(nextVideoId);
 
+      const t0Prefetch = performance.now();
       Promise.resolve(prefetchCall)
         .then(() => {
-          console.log(`[PlayerContext] [B3 Prefetch] Stream lagu berikutnya siap di cache: ${nextVideoId}`);
+          const prefetchDurationMs = performance.now() - t0Prefetch;
+          (window as any).__lastPrefetchStats = {
+            videoId: nextVideoId,
+            title: nextTrack.title,
+            triggerSec: state.positionSec,
+            prefetchDurationMs: Math.round(prefetchDurationMs),
+          };
+          console.log(`[PlayerContext] [B3 Prefetch] Stream lagu berikutnya siap di cache: ${nextVideoId} (${Math.round(prefetchDurationMs)}ms)`);
         })
         .catch((err) => {
           // Guardrail: Galat prefetch diabaikan secara elegan tanpa mengganggu antrean atau memunculkan pesan kesalahan
@@ -467,7 +488,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           isPrefetchingRef.current = false;
         });
     }
-  }, [state.status, state.positionSec, state.currentIndex, state.queue, state.repeatMode, state.currentTrack]);
+  }, [state.status, state.positionSec, state.currentIndex, state.queue, state.repeatMode, state.isShuffled, state.currentTrack]);
 
   // Reset prefetchedTrackIdRef saat lagu berubah
   useEffect(() => {

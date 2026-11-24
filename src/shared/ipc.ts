@@ -7,6 +7,7 @@ export const IPC_CHANNELS = {
   GET_ALBUM: 'music:get-album',
   RESOLVE_STREAM: 'music:resolve-stream',
   PREFETCH_STREAM: 'music:prefetch-stream',
+  CLEAR_STREAM_CACHE: 'music:clear-stream-cache',
   GET_ACTIVE_SOURCE: 'music:get-active-source',
   SET_ACTIVE_SOURCE: 'music:set-active-source',
   LIST_SOURCES: 'music:list-sources',

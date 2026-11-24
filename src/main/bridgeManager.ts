@@ -14,6 +14,8 @@ interface PendingRequest {
   resolve: (value: any) => void;
   reject: (reason: any) => void;
   timeoutId: NodeJS.Timeout;
+  enqueuedAt?: number;
+  dispatchedAt?: number;
 }
 
 interface QueuedRequest {
@@ -244,6 +246,10 @@ export class BridgeManager {
         const code = resp.error.code || 'NETWORK';
         pending.reject(new MusicSourceError(code, resp.error.message || 'Error dari bridge'));
       } else {
+        if (resp.result && typeof resp.result === 'object') {
+          const queueWaitMs = pending.dispatchedAt && pending.enqueuedAt ? (pending.dispatchedAt - pending.enqueuedAt) : 0;
+          resp.result.bridgeQueueWaitMs = queueWaitMs;
+        }
         pending.resolve(resp.result);
       }
     } catch (err) {
@@ -325,6 +331,7 @@ export class BridgeManager {
     }
 
     const req = this.queue.shift()!;
+    req.dispatchedAt = Date.now();
     this.isExecuting = true;
     this.clearIdleTimer();
 
@@ -343,6 +350,8 @@ export class BridgeManager {
       resolve: req.resolve,
       reject: req.reject,
       timeoutId,
+      enqueuedAt: req.enqueuedAt,
+      dispatchedAt: req.dispatchedAt,
     });
 
     try {
@@ -399,7 +408,7 @@ export class BridgeManager {
   }
 
   async resolveStream(sourceId: string): Promise<StreamInfo> {
-    return this.call<StreamInfo>('resolve', { sourceId });
+    return this.call<StreamInfo>('resolve', { sourceId }, 15000);
   }
 
   async prefetchStream(sourceId: string): Promise<StreamInfo> {

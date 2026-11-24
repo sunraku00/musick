@@ -39,6 +39,9 @@ const api: MusicApi = {
   prefetchStream: (sourceId: string): Promise<StreamInfo | null> => {
     return invokeIpc<StreamInfo | null>(IPC_CHANNELS.PREFETCH_STREAM, sourceId);
   },
+  clearStreamCache: (): Promise<boolean> => {
+    return invokeIpc<boolean>(IPC_CHANNELS.CLEAR_STREAM_CACHE);
+  },
   getActiveSource: (): Promise<string> => {
     return invokeIpc<string>(IPC_CHANNELS.GET_ACTIVE_SOURCE);
   },

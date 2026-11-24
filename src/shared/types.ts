@@ -63,6 +63,9 @@ export interface StreamInfo {
   readonly vcodec?: string;
   readonly acodec?: string;
   readonly abr?: number;
+  readonly extractMs?: number;
+  readonly bridgeQueueWaitMs?: number;
+  readonly fromCache?: boolean;
 }
 
 export interface SourceMeta {

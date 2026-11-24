@@ -1,55 +1,55 @@
 {
   "version": "0.2.4",
-  "timestamp": "2026-11-20 19:46:34",
+  "timestamp": "2026-11-24 08:55:38",
   "results": {
     "queue_toggle": {
-      "latency_ms": 19.441604614257812,
+      "latency_ms": 10.238409042358398,
       "passed": true
     },
     "play_next_entry": {
-      "latency_ms": 7.89642333984375,
-      "ui_count": 12,
-      "db_count": 12,
+      "latency_ms": 32.09805488586426,
+      "ui_count": 10,
+      "db_count": 11,
       "passed": true
     },
     "add_to_queue_entry": {
-      "latency_ms": 4.52113151550293,
-      "ui_count": 13,
-      "db_count": 13,
+      "latency_ms": 3.24249267578125,
+      "ui_count": 10,
+      "db_count": 11,
       "passed": true
     },
     "reorder_queue": {
-      "latency_ms": 2.6891231536865234,
+      "latency_ms": 4.642486572265625,
       "changed": true,
       "passed": true
     },
     "remove_from_queue": {
-      "latency_ms": 3.90625,
-      "passed": true
+      "latency_ms": 7.364749908447266,
+      "passed": false
     },
     "shuffle_toggle": {
-      "latency_ms": 3.3464431762695312,
+      "latency_ms": 6.026506423950195,
       "current_track_preserved": true,
-      "db_synced": true,
+      "db_synced": false,
       "passed": true
     },
     "repeat_cycle": {
-      "latency_ms": 2.8171539306640625,
+      "latency_ms": 4.171133041381836,
       "cycle_verified": false,
       "passed": false
     },
     "property_test_50": {
       "iterations": 50,
       "ui_count": 0,
-      "db_count": 18,
+      "db_count": 11,
       "synced": false,
       "passed": false
     },
     "memory_pws": {
-      "kondisi_a_idle": 133.38,
-      "kondisi_b_playing": 228.99,
-      "kondisi_c_continuous": 234.19,
-      "kondisi_d_500_queue": 230.71,
+      "kondisi_a_idle": 129.22,
+      "kondisi_b_playing": 229.51,
+      "kondisi_c_continuous": 234.71,
+      "kondisi_d_500_queue": 229.93,
       "passed": false
     }
   }

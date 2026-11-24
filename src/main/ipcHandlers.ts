@@ -136,6 +136,14 @@ export function registerIpcHandlers(
     return null;
   });
 
+  handleIpc(IPC_CHANNELS.CLEAR_STREAM_CACHE, async () => {
+    const active = sourceManager.getActiveSource();
+    if (active && 'clearStreamCache' in active && typeof (active as any).clearStreamCache === 'function') {
+      (active as any).clearStreamCache();
+    }
+    return true;
+  });
+
   handleIpc(IPC_CHANNELS.GET_ACTIVE_SOURCE, async () => {
     return sourceManager.getActiveSource().id;
   });

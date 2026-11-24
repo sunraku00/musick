@@ -317,6 +317,7 @@ def handle_resolve(params):
 
     ydl = get_ydl()
     watch_url = f"https://www.youtube.com/watch?v={source_id}"
+    t_start_extract = time.time()
     try:
         info = ydl.extract_info(watch_url, download=False)
     except Exception:
@@ -330,6 +331,7 @@ def handle_resolve(params):
         }
         fallback_ydl = yt_dlp.YoutubeDL(fallback_opts)
         info = fallback_ydl.extract_info(watch_url, download=False)
+    extract_ms = (time.time() - t_start_extract) * 1000.0
 
     stream_url = info.get('url')
     if not stream_url:
@@ -352,6 +354,7 @@ def handle_resolve(params):
         'acodec': str(info.get('acodec', '')),
         'abr': float(info.get('abr') or 0.0),
         'expiresAt': expires_at or (int(time.time() + 18000) * 1000),
+        'extractMs': round(extract_ms, 1),
     }
 
 

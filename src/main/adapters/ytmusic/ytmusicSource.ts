@@ -109,7 +109,7 @@ export class YtMusicSource implements MusicSource {
 
     // Jika URL stream di cache masih valid minimal 60 detik lagi, gunakan cache
     if (cached && cached.expiresAt && cached.expiresAt > now + 60000) {
-      return cached;
+      return { ...cached, fromCache: true };
     }
 
     // CATATAN B3: resolveStream TIDAK menggunakan this.throttle() agar tidak tertahan di belakang pencarian
@@ -118,9 +118,14 @@ export class YtMusicSource implements MusicSource {
       throw new MusicSourceError('UNAVAILABLE', 'Alamat stream audio tidak ditemukan');
     }
 
-    this.streamCache.set(sourceId, streamInfo);
-    this.streamCache.set(cleanId, streamInfo);
-    return streamInfo;
+    const resolved: StreamInfo = {
+      ...streamInfo,
+      expiresAt: streamInfo.expiresAt || (now + 3600 * 1000),
+      fromCache: false,
+    };
+    this.streamCache.set(sourceId, resolved);
+    this.streamCache.set(cleanId, resolved);
+    return resolved;
   }
 
   async prefetchStream(sourceId: string): Promise<StreamInfo | null> {
@@ -131,20 +136,29 @@ export class YtMusicSource implements MusicSource {
     const now = Date.now();
     const cached = this.streamCache.get(sourceId) || this.streamCache.get(cleanId);
     if (cached && cached.expiresAt && cached.expiresAt > now + 60000) {
-      return cached;
+      return { ...cached, fromCache: true };
     }
 
     try {
       const streamInfo = await this.bridge.prefetchStream(cleanId);
       if (streamInfo && streamInfo.url) {
-        this.streamCache.set(sourceId, streamInfo);
-        this.streamCache.set(cleanId, streamInfo);
-        return streamInfo;
+        const prefetched: StreamInfo = {
+          ...streamInfo,
+          expiresAt: streamInfo.expiresAt || (now + 3600 * 1000),
+          fromCache: false,
+        };
+        this.streamCache.set(sourceId, prefetched);
+        this.streamCache.set(cleanId, prefetched);
+        return prefetched;
       }
     } catch {
       // Prefetch gagal diabaikan secara elegan tanpa melempar error
     }
     return null;
+  }
+
+  clearStreamCache(): void {
+    this.streamCache.clear();
   }
 
   invalidateStream(sourceId: string): void {
