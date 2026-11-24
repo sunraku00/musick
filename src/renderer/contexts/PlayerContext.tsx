@@ -454,6 +454,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Optimasi B3: Prefetch stream lagu berikutnya di latar belakang saat lagu sedang berjalan
   useEffect(() => {
+    if ((window as any).__disablePrefetchForBenchmark) {
+      return;
+    }
+
     const decision = evaluatePrefetchDecision(state, prefetchedTrackIdRef.current);
 
     if (decision.shouldPrefetch && decision.nextTrack && !isPrefetchingRef.current) {
