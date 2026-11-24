@@ -55,6 +55,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const stalledTimerRef = useRef<NodeJS.Timeout | null>(null);
   const activePlayRequestIdRef = useRef<number>(0);
   const hasUserInteractedRef = useRef<boolean>(false);
+  const prefetchedTrackIdRef = useRef<string | null>(null);
+  const isPrefetchingRef = useRef<boolean>(false);
 
   // Inisialisasi audio element sekali
   useEffect(() => {
@@ -415,6 +417,62 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       window.musicApi.dbAddHistory(state.currentTrack).catch(() => {});
     }
   }, [state.currentTrack?.id, state.status]);
+
+  // Optimasi B3: Prefetch stream lagu berikutnya di latar belakang saat lagu sedang berjalan
+  useEffect(() => {
+    // 1. Guardrail: Hanya saat lagu sedang aktif memutar ('playing')
+    if (state.status !== 'playing' || !state.currentTrack || state.queue.length <= 1) {
+      return;
+    }
+
+    // 2. Tentukan lagu berikutnya dalam antrean
+    const nextIndex = state.currentIndex + 1;
+    let nextTrack: Track | undefined;
+    if (nextIndex < state.queue.length) {
+      nextTrack = state.queue[nextIndex];
+    } else if (state.repeatMode === 'all' && state.queue.length > 0) {
+      nextTrack = state.queue[0];
+    }
+
+    if (!nextTrack) return;
+    const nextVideoId = nextTrack.sourceId || (nextTrack.id.startsWith('ytmusic:') ? nextTrack.id.slice(8) : nextTrack.id);
+    if (!nextVideoId || prefetchedTrackIdRef.current === nextVideoId) {
+      return;
+    }
+
+    // 3. Guardrail pemicu: ketika sisa 60 detik atau telah memutar minimal 50% lagu (atau >15s jika durasi tidak diketahui)
+    const duration = state.currentTrack.durationSec || 0;
+    const shouldPrefetch =
+      (duration > 0 && (state.positionSec >= duration * 0.5 || (duration - state.positionSec) <= 60)) ||
+      (duration === 0 && state.positionSec >= 15);
+
+    if (shouldPrefetch && !isPrefetchingRef.current) {
+      prefetchedTrackIdRef.current = nextVideoId;
+      isPrefetchingRef.current = true;
+      console.log(`[PlayerContext] [B3 Prefetch] Menyiapkan stream lagu berikutnya: '${nextTrack.title}' (${nextVideoId})`);
+
+      const prefetchCall = window.musicApi?.prefetchStream
+        ? window.musicApi.prefetchStream(nextVideoId)
+        : window.musicApi?.resolveStream(nextVideoId);
+
+      Promise.resolve(prefetchCall)
+        .then(() => {
+          console.log(`[PlayerContext] [B3 Prefetch] Stream lagu berikutnya siap di cache: ${nextVideoId}`);
+        })
+        .catch((err) => {
+          // Guardrail: Galat prefetch diabaikan secara elegan tanpa mengganggu antrean atau memunculkan pesan kesalahan
+          console.warn('[PlayerContext] [B3 Prefetch] Prefetch diabaikan/gagal:', err?.message || err);
+        })
+        .finally(() => {
+          isPrefetchingRef.current = false;
+        });
+    }
+  }, [state.status, state.positionSec, state.currentIndex, state.queue, state.repeatMode, state.currentTrack]);
+
+  // Reset prefetchedTrackIdRef saat lagu berubah
+  useEffect(() => {
+    prefetchedTrackIdRef.current = null;
+  }, [state.currentTrack?.id]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);

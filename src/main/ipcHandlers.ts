@@ -128,6 +128,14 @@ export function registerIpcHandlers(
     return sourceManager.getActiveSource().resolveStream(sourceId);
   });
 
+  handleIpc(IPC_CHANNELS.PREFETCH_STREAM, async (sourceId: string) => {
+    const active = sourceManager.getActiveSource();
+    if (active && 'prefetchStream' in active && typeof (active as any).prefetchStream === 'function') {
+      return (active as any).prefetchStream(sourceId);
+    }
+    return null;
+  });
+
   handleIpc(IPC_CHANNELS.GET_ACTIVE_SOURCE, async () => {
     return sourceManager.getActiveSource().id;
   });

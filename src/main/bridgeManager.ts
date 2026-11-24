@@ -401,6 +401,10 @@ export class BridgeManager {
   async resolveStream(sourceId: string): Promise<StreamInfo> {
     return this.call<StreamInfo>('resolve', { sourceId });
   }
+
+  async prefetchStream(sourceId: string): Promise<StreamInfo> {
+    return this.call<StreamInfo>('prefetch', { sourceId }, 15000);
+  }
 }
 
 export const bridgeManager = new BridgeManager();

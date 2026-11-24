@@ -6,6 +6,7 @@ export const IPC_CHANNELS = {
   GET_ARTIST: 'music:get-artist',
   GET_ALBUM: 'music:get-album',
   RESOLVE_STREAM: 'music:resolve-stream',
+  PREFETCH_STREAM: 'music:prefetch-stream',
   GET_ACTIVE_SOURCE: 'music:get-active-source',
   SET_ACTIVE_SOURCE: 'music:set-active-source',
   LIST_SOURCES: 'music:list-sources',
@@ -79,6 +80,7 @@ export interface MusicApi {
   getArtist(sourceId: string): Promise<Artist>;
   getAlbum(sourceId: string): Promise<Album>;
   resolveStream(sourceId: string): Promise<StreamInfo>;
+  prefetchStream?(sourceId: string): Promise<StreamInfo | null>;
   getActiveSource(): Promise<string>;
   setActiveSource(sourceId: string): Promise<void>;
   listSources(): Promise<SourceMeta[]>;

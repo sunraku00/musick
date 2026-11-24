@@ -123,6 +123,30 @@ export class YtMusicSource implements MusicSource {
     return streamInfo;
   }
 
+  async prefetchStream(sourceId: string): Promise<StreamInfo | null> {
+    if (!sourceId) return null;
+    const cleanId = sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
+    if (this.bridge === bridgeManager && !/^[a-zA-Z0-9_-]{11}$/.test(cleanId)) return null;
+
+    const now = Date.now();
+    const cached = this.streamCache.get(sourceId) || this.streamCache.get(cleanId);
+    if (cached && cached.expiresAt && cached.expiresAt > now + 60000) {
+      return cached;
+    }
+
+    try {
+      const streamInfo = await this.bridge.prefetchStream(cleanId);
+      if (streamInfo && streamInfo.url) {
+        this.streamCache.set(sourceId, streamInfo);
+        this.streamCache.set(cleanId, streamInfo);
+        return streamInfo;
+      }
+    } catch {
+      // Prefetch gagal diabaikan secara elegan tanpa melempar error
+    }
+    return null;
+  }
+
   invalidateStream(sourceId: string): void {
     this.streamCache.delete(sourceId);
   }

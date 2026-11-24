@@ -537,7 +537,7 @@ def process_rpc_request(req):
             res = handle_artist(params)
         elif method == 'album':
             res = handle_album(params)
-        elif method == 'resolve':
+        elif method == 'resolve' or method == 'prefetch':
             res = handle_resolve(params)
         else:
             raise NotImplementedError(f"Metode {method} tidak didukung")
