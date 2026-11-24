@@ -58,7 +58,7 @@ async def run_scenario_on_profile(condition_name, setup_db_fn):
     setup_db_fn(temp_dir)
 
     # Pastikan Musick lama mati
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
 
     env = os.environ.copy()
@@ -189,7 +189,7 @@ async def run_scenario_on_profile(condition_name, setup_db_fn):
         results["mock_resolve"] = mock_track_res
 
     # Matikan proses
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
 
     # Bersihkan temp dir

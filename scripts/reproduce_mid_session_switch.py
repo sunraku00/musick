@@ -26,7 +26,7 @@ PORT = 9222
 ISOLATED_DATA = r"C:\Users\Asus\AppData\Local\Temp\musick_mid_session"
 
 def kill_all():
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
 
 async def main():
@@ -34,7 +34,7 @@ async def main():
     print("UJI PEMUTARAN DI TENGAH SESI & LOGGING TRACE (A -> C)")
     print("=" * 70)
 
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
 
     if os.path.exists(ISOLATED_DATA):

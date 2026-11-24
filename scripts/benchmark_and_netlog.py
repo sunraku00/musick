@@ -7,6 +7,13 @@ import urllib.parse
 import urllib.request
 import websockets
 
+# Profil terisolasi untuk keamanan (anti-penggunaan profil asli pengguna)
+ISOLATED_USER_DATA = os.path.join(os.environ.get("TEMP", r"C:\temp"), "musick_iso_benchmark_and_netlog")
+os.makedirs(ISOLATED_USER_DATA, exist_ok=True)
+os.environ["MUSICK_USER_DATA"] = ISOLATED_USER_DATA
+os.environ["MUSICK_TEST_HARNESS"] = "1"
+
+
 def get_net_connections():
     ps = """
     Get-NetTCPConnection -State Established -ErrorAction SilentlyContinue |

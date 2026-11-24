@@ -25,7 +25,7 @@ def main():
     proc_py.kill()
 
     # Ukur proses Musick.exe tanpa bridge (Kondisi A)
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(1.0)
     env = os.environ.copy()
     env["MUSICK_USER_DATA"] = r"C:\Users\Asus\AppData\Local\Temp\musick_mem_test"
@@ -51,7 +51,7 @@ def main():
         print(f"Hasil: {app_pws_total + py_idle_pws:.2f} MB MELEBIHI 150 MB (TIDAK AMAN)")
 
     proc_app.kill()
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
 
 if __name__ == "__main__":
     main()

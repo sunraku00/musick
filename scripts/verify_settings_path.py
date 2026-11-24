@@ -11,7 +11,7 @@ PORT = 9222
 ISOLATED_DATA = r"C:\Users\Asus\AppData\Local\Temp\musick_verify_settings"
 
 async def check_path(mode="isolated"):
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
 
     env = os.environ.copy()
@@ -21,7 +21,7 @@ async def check_path(mode="isolated"):
         env["MUSICK_USER_DATA"] = ISOLATED_DATA
     else:
         if "MUSICK_USER_DATA" in env:
-            del env["MUSICK_USER_DATA"]
+            env["MUSICK_USER_DATA"] = os.path.join(os.environ.get("TEMP", r"C:\temp"), "musick_verify_settings_default")
 
     proc = subprocess.Popen([TARGET_EXE, f"--remote-debugging-port={PORT}"], env=env)
     time.sleep(2.0)
@@ -70,7 +70,7 @@ async def check_path(mode="isolated"):
                 break
 
     proc.kill()
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
 
 async def main():
     await check_path(mode="isolated")

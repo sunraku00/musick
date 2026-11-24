@@ -26,7 +26,7 @@ describe('Live Test: YtMusicSource (Online YouTube Music via Bridge)', () => {
         expect(err).toBeInstanceOf(MusicSourceError);
         console.warn('Live search offline/rate-limited:', (err as MusicSourceError).code);
       }
-    }, 15000);
+    }, 30000);
 
     it('kueri kosong mengembalikan hasil kosong tanpa memanggil jaringan', async () => {
       const result = await source.search('   ');
@@ -45,7 +45,7 @@ describe('Live Test: YtMusicSource (Online YouTube Music via Bridge)', () => {
         expect(err).toBeInstanceOf(MusicSourceError);
         console.warn('Live getTrack offline/rate-limited:', (err as MusicSourceError).code);
       }
-    });
+    }, 30000);
 
     it('ID lagu yang tidak ada melempar MusicSourceError UNAVAILABLE atau NETWORK', async () => {
       try {
@@ -56,7 +56,7 @@ describe('Live Test: YtMusicSource (Online YouTube Music via Bridge)', () => {
         const code = (err as MusicSourceError).code;
         expect(['UNAVAILABLE', 'NETWORK', 'RATE_LIMITED']).toContain(code);
       }
-    });
+    }, 30000);
   });
 
   describe('resolveStream() Live', () => {
@@ -70,6 +70,6 @@ describe('Live Test: YtMusicSource (Online YouTube Music via Bridge)', () => {
         expect(err).toBeInstanceOf(MusicSourceError);
         console.warn('Live resolveStream offline/rate-limited:', (err as MusicSourceError).code);
       }
-    }, 15000);
+    }, 30000);
   });
 });

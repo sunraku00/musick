@@ -47,7 +47,7 @@ def print_pws(label):
     return total
 
 def main():
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(1)
 
     env = os.environ.copy()
@@ -61,7 +61,7 @@ def main():
     pws_a = print_pws("Kondisi A: Startup Idle (Bridge Belum Aktif) [Target <= 150 MB]")
 
     proc.kill()
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
 
 if __name__ == "__main__":
     main()

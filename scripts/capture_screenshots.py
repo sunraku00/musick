@@ -79,7 +79,7 @@ async def get_element_rect(ws, selector):
     return await cdp_eval(ws, expr)
 
 async def main():
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
 
     env = os.environ.copy()
@@ -212,7 +212,7 @@ async def main():
 
             print("Semua tangkapan layar berhasil disimpan!")
     finally:
-        subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+        # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
 
 if __name__ == "__main__":
     asyncio.run(main())

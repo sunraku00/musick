@@ -21,7 +21,7 @@ TARGET_EXE = r"D:\test-install-musick\Musick.exe"
 PORT = 9222
 
 def kill_musick():
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
 
 def get_musick_processes_pws():

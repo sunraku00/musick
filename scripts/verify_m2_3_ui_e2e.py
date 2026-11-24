@@ -128,7 +128,7 @@ async def main():
     print("=" * 70)
 
     # Pastikan proses lama dimatikan
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(1)
 
     # 1. Bersihkan database untuk pengujian kondisi segar (Kondisi A)
@@ -692,7 +692,7 @@ async def main():
     print("=" * 70)
 
     # Matikan proses Electron
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
 
 if __name__ == "__main__":
     asyncio.run(main())

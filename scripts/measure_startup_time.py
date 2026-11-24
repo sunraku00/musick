@@ -2,6 +2,13 @@ import os
 import subprocess
 import time
 
+# Profil terisolasi untuk keamanan (anti-penggunaan profil asli pengguna)
+ISOLATED_USER_DATA = os.path.join(os.environ.get("TEMP", r"C:\temp"), "musick_iso_measure_startup_time")
+os.makedirs(ISOLATED_USER_DATA, exist_ok=True)
+os.environ["MUSICK_USER_DATA"] = ISOLATED_USER_DATA
+os.environ["MUSICK_TEST_HARNESS"] = "1"
+
+
 def measure_startup():
     env = dict(os.environ)
     if 'ELECTRON_RUN_AS_NODE' in env:

@@ -25,7 +25,7 @@ async def main():
     print("=" * 60)
 
     # 1. Pastikan Musick & Python bridge tidak berjalan sama sekali
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(1)
 
     # Bersihkan direktori profil uji terisolasi

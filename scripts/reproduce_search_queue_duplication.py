@@ -20,7 +20,7 @@ async def main():
     env["MUSICK_TEST_HARNESS"] = "1"
     env["MUSICK_USER_DATA"] = TEMP_USER_DATA
 
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(1)
 
     print(f"[REPRO] Meluncurkan {EXE_PATH} dengan profil terisolasi: {TEMP_USER_DATA}")

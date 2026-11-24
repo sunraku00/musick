@@ -49,7 +49,7 @@ def get_musick_processes():
         return []
 
 async def test_condition_d():
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(1)
 
     if os.path.exists(TEMP_USER_DATA):
@@ -149,7 +149,7 @@ async def test_condition_d():
     print("==========================================")
 
     proc.kill()
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
 
 if __name__ == "__main__":
     asyncio.run(test_condition_d())

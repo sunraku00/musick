@@ -51,7 +51,7 @@ def print_condition(name, budget_mb):
     return total, procs
 
 def main():
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(1)
 
     if os.path.exists(TEMP_USER_DATA):
@@ -117,7 +117,7 @@ def main():
     total_c, procs_c = print_condition("Kondisi C: Memutar Musik Aktif", 250)
 
     proc.kill()
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
 
 if __name__ == "__main__":
     import shutil

@@ -114,7 +114,7 @@ def measure_pws_mb():
         return 0.0
 
 def launch_app(user_data_dir):
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
     env = os.environ.copy()
     env["MUSICK_TEST_HARNESS"] = "1"
@@ -146,7 +146,7 @@ def kill_proc_tree(proc):
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
     except Exception:
         pass
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
 
 async def run_scenario_s1(ws):
     print("\n--- S1: Pencarian kata 'the' (<5s tanpa error) ---")

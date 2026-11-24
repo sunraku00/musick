@@ -18,7 +18,7 @@ PORT = 9222
 msg_id = 0
 
 def kill_musick():
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
 
 async def connect_cdp():

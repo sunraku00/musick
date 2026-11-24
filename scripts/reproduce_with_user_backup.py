@@ -15,7 +15,7 @@ ISOLATED_DATA = r"C:\Users\Asus\AppData\Local\Temp\musick_user_copy_test"
 
 async def main():
     print("=== PENGUJIAN SALINAN PROFIL PENGGUNA ===")
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(1)
 
     if os.path.exists(ISOLATED_DATA):

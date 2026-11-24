@@ -19,7 +19,7 @@ PORT = 9222
 ISOLATED_BASE = r"C:\Users\Asus\AppData\Local\Temp\musick_cold_5x"
 
 def kill_all():
-    subprocess.run(["taskkill", "/F", "/IM", "Musick.exe"], capture_output=True)
+    # Proteksi: dilarang taskkill /IM Musick.exe demi keamanan proses pengguna
     time.sleep(0.5)
 
 def check_no_bridge_running():

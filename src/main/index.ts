@@ -6,6 +6,7 @@ import { bridgeManager } from './bridgeManager';
 import { SourceManager, registerIpcHandlers } from './ipcHandlers';
 import { setupSecurityPolicies } from './security';
 import { DatabaseService } from './db/database';
+import { checkProfileSafety } from './securityProfileGuard';
 
 declare const __COMMIT_HASH__: string;
 
@@ -121,6 +122,26 @@ function createWindow(): void {
 
 // Single-instance lock sesuai PRD Bagian 11
 app.setName('Musick');
+
+// Verifikasi Keamanan Profil: Tolak remote debugging / CDP jika menunjuk ke profil asli pengguna
+const safetyCheck = checkProfileSafety({
+  hasRemoteDebuggingSwitch: app.commandLine.hasSwitch('remote-debugging-port'),
+  argv: process.argv,
+  env: process.env as Record<string, string | undefined>,
+  appDataPath: app.getPath('appData'),
+});
+
+if (!safetyCheck.allowed) {
+  console.error('================================================================================');
+  console.error(`[SECURITY FATAL] ${safetyCheck.reason}`);
+  console.error(`Profil Asli Pengguna: ${safetyCheck.realProfilePath}`);
+  console.error(`Target UserData     : ${safetyCheck.targetUserDataPath}`);
+  console.error('Proses dihentikan demi menjaga integritas data pengguna.');
+  console.error('================================================================================');
+  app.exit(1);
+  process.exit(1);
+}
+
 const customUserData = process.env.MUSICK_USER_DATA;
 if (customUserData) {
   app.setPath('userData', path.resolve(customUserData));
