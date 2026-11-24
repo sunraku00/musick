@@ -46,6 +46,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     machineRef.current = new PlayerStateMachine(0.8);
   }
   const machine = machineRef.current;
+  if (typeof window !== 'undefined') {
+    (window as any).__musickPlayerMachine = machine;
+  }
 
   const [state, setState] = useState<PlayerState>(machine.getState());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
