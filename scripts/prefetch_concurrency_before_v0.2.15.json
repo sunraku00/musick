@@ -1,0 +1,284 @@
+{
+  "label": "before_v0.2.15_62b4eb5",
+  "count_per_case": 10,
+  "click_baseline": {
+    "elapsed_ms": {
+      "count": 10,
+      "avg": 1685.9,
+      "median": 1755,
+      "p95": 2471,
+      "min": 1009,
+      "max": 2471
+    },
+    "queue_wait_ms": {
+      "count": 10,
+      "avg": 0.0,
+      "median": 0,
+      "p95": 0,
+      "min": 0,
+      "max": 0
+    },
+    "items": [
+      {
+        "elapsedMs": 2471,
+        "queueWaitMs": 0,
+        "extractMs": 2471
+      },
+      {
+        "elapsedMs": 1441,
+        "queueWaitMs": 0,
+        "extractMs": 1440
+      },
+      {
+        "elapsedMs": 2051,
+        "queueWaitMs": 0,
+        "extractMs": 2050
+      },
+      {
+        "elapsedMs": 2087,
+        "queueWaitMs": 0,
+        "extractMs": 2086
+      },
+      {
+        "elapsedMs": 2108,
+        "queueWaitMs": 0,
+        "extractMs": 2108
+      },
+      {
+        "elapsedMs": 1755,
+        "queueWaitMs": 0,
+        "extractMs": 1754
+      },
+      {
+        "elapsedMs": 1484,
+        "queueWaitMs": 0,
+        "extractMs": 1483
+      },
+      {
+        "elapsedMs": 1320,
+        "queueWaitMs": 0,
+        "extractMs": 1319
+      },
+      {
+        "elapsedMs": 1133,
+        "queueWaitMs": 0,
+        "extractMs": 1132
+      },
+      {
+        "elapsedMs": 1009,
+        "queueWaitMs": 0,
+        "extractMs": 1008
+      }
+    ]
+  },
+  "click_during_prefetch": {
+    "elapsed_ms": {
+      "count": 10,
+      "avg": 4856.8,
+      "median": 5019,
+      "p95": 8757,
+      "min": 2934,
+      "max": 8757
+    },
+    "queue_wait_ms": {
+      "count": 10,
+      "avg": 2500.0,
+      "median": 2451,
+      "p95": 5849,
+      "min": 1359,
+      "max": 5849
+    },
+    "items": [
+      {
+        "elapsedMs": 3097,
+        "queueWaitMs": 1441,
+        "extractMs": 1655
+      },
+      {
+        "elapsedMs": 5019,
+        "queueWaitMs": 2713,
+        "extractMs": 2304
+      },
+      {
+        "elapsedMs": 3321,
+        "queueWaitMs": 1611,
+        "extractMs": 1709
+      },
+      {
+        "elapsedMs": 2934,
+        "queueWaitMs": 1399,
+        "extractMs": 1535
+      },
+      {
+        "elapsedMs": 3226,
+        "queueWaitMs": 1359,
+        "extractMs": 1866
+      },
+      {
+        "elapsedMs": 5634,
+        "queueWaitMs": 3042,
+        "extractMs": 2591
+      },
+      {
+        "elapsedMs": 8757,
+        "queueWaitMs": 5849,
+        "extractMs": 2907
+      },
+      {
+        "elapsedMs": 6448,
+        "queueWaitMs": 2429,
+        "extractMs": 4018
+      },
+      {
+        "elapsedMs": 4728,
+        "queueWaitMs": 2706,
+        "extractMs": 2021
+      },
+      {
+        "elapsedMs": 5404,
+        "queueWaitMs": 2451,
+        "extractMs": 2952
+      }
+    ]
+  },
+  "search_baseline": {
+    "elapsed_ms": {
+      "count": 10,
+      "avg": 755.3,
+      "median": 546,
+      "p95": 2289,
+      "min": 488,
+      "max": 2289
+    },
+    "queue_wait_ms": {
+      "count": 10,
+      "avg": 0.0,
+      "median": 0,
+      "p95": 0,
+      "min": 0,
+      "max": 0
+    },
+    "items": [
+      {
+        "elapsedMs": 605,
+        "queueWaitMs": 0,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 902,
+        "queueWaitMs": 0,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 491,
+        "queueWaitMs": 0,
+        "tracks": 10
+      },
+      {
+        "elapsedMs": 526,
+        "queueWaitMs": 0,
+        "tracks": 9
+      },
+      {
+        "elapsedMs": 500,
+        "queueWaitMs": 0,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 540,
+        "queueWaitMs": 0,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 488,
+        "queueWaitMs": 0,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 666,
+        "queueWaitMs": 0,
+        "tracks": 9
+      },
+      {
+        "elapsedMs": 546,
+        "queueWaitMs": 0,
+        "tracks": 10
+      },
+      {
+        "elapsedMs": 2289,
+        "queueWaitMs": 0,
+        "tracks": 11
+      }
+    ]
+  },
+  "search_during_prefetch": {
+    "elapsed_ms": {
+      "count": 10,
+      "avg": 3116.8,
+      "median": 3093,
+      "p95": 4649,
+      "min": 2120,
+      "max": 4649
+    },
+    "queue_wait_ms": {
+      "count": 10,
+      "avg": 2467.4,
+      "median": 2407,
+      "p95": 3923,
+      "min": 1582,
+      "max": 3923
+    },
+    "items": [
+      {
+        "elapsedMs": 3843,
+        "queueWaitMs": 3043,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 2260,
+        "queueWaitMs": 1767,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 2530,
+        "queueWaitMs": 1949,
+        "tracks": 10
+      },
+      {
+        "elapsedMs": 4649,
+        "queueWaitMs": 3923,
+        "tracks": 9
+      },
+      {
+        "elapsedMs": 2976,
+        "queueWaitMs": 2304,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 3568,
+        "queueWaitMs": 2887,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 3307,
+        "queueWaitMs": 2653,
+        "tracks": 11
+      },
+      {
+        "elapsedMs": 3093,
+        "queueWaitMs": 2407,
+        "tracks": 9
+      },
+      {
+        "elapsedMs": 2120,
+        "queueWaitMs": 1582,
+        "tracks": 10
+      },
+      {
+        "elapsedMs": 2822,
+        "queueWaitMs": 2159,
+        "tracks": 11
+      }
+    ]
+  }
+}

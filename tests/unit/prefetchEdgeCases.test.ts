@@ -112,10 +112,17 @@ describe('B3 Prefetch Guardrails, Edge Cases & Protective Regression Tests', () 
     expect(evaluatePrefetchDecision(stateTrigger, null).shouldPrefetch).toBe(true);
   });
 
-  it('Uji Repeat All: Pada lagu terakhir dengan repeat all, prefetch kembali ke trek pertama', () => {
-    const state = { ...baseState, currentIndex: 2, currentTrack: track3, repeatMode: 'all' as const, positionSec: 150 };
+  it('Uji Repeat All: Pada lagu terakhir dengan repeat all (tanpa acak), prefetch kembali ke trek pertama', () => {
+    const state = { ...baseState, currentIndex: 2, currentTrack: track3, repeatMode: 'all' as const, isShuffled: false, positionSec: 150 };
     const decision = evaluatePrefetchDecision(state, null);
     expect(decision.shouldPrefetch).toBe(true);
-    expect(decision.nextTrack?.id).toBe('ytmusic:track1'); // Looping kembali ke trek awal
+    expect(decision.nextTrack?.id).toBe('ytmusic:track1');
+  });
+
+  it('Uji Repeat All + Shuffle: Pada lagu terakhir dengan repeat all DAN acak aktif, prefetch dilewati karena siklus baru dikocok ulang', () => {
+    const state = { ...baseState, currentIndex: 2, currentTrack: track3, repeatMode: 'all' as const, isShuffled: true, positionSec: 150 };
+    const decision = evaluatePrefetchDecision(state, null);
+    expect(decision.shouldPrefetch).toBe(false);
+    expect(decision.reason).toContain('acak + ulang semua');
   });
 });

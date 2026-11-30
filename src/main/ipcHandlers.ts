@@ -160,11 +160,11 @@ export function registerIpcHandlers(
   });
 
   handleIpc(IPC_CHANNELS.GET_APP_INFO, async (): Promise<AppInfo> => {
-    let ver = '0.2.15';
+    let ver = '0.2.16';
     try {
       ver = app.getVersion();
     } catch {
-      ver = '0.2.15';
+      ver = '0.2.16';
     }
     let dataPath = '';
     try {

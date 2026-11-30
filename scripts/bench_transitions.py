@@ -13,7 +13,7 @@ DEFAULT_EXE = r"D:\test-install-musick\Musick.exe"
 CATALOG_FILE = "scripts/verified_songs_50.json"
 
 
-async def cdp_eval(ws, expr, req_id):
+async def cdp_eval(ws, expr, req_id, timeout=30.0):
     msg = {
         "id": req_id,
         "method": "Runtime.evaluate",
@@ -25,7 +25,7 @@ async def cdp_eval(ws, expr, req_id):
     }
     await ws.send(json.dumps(msg))
     while True:
-        resp = json.loads(await ws.recv())
+        resp = json.loads(await asyncio.wait_for(ws.recv(), timeout=timeout))
         if resp.get("id") == req_id:
             res = resp.get("result", {})
             if "exceptionDetails" in res:

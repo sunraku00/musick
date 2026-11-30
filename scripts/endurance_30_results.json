@@ -4,187 +4,217 @@
   "rate_limited_count": 0,
   "blocked_count": 0,
   "resolve_error_count": 0,
-  "mem_initial_mb": 185.44,
+  "mem_initial_mb": 204.48,
   "mem_final_mb": 196.88,
   "items": [
     {
       "index": 1,
       "title": "Bila Kau Tak Disampingku",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 2,
       "title": "Dan...",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 3,
       "title": "Berhenti Berharap",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 4,
       "title": "Sebuah Kisah Klasik",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 5,
       "title": "Buat Aku Tersenyum",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 6,
       "title": "Yang Terlewatkan",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 7,
       "title": "Sephia",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 8,
       "title": "Kita",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 9,
       "title": "Tunjuk Satu Bintang",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 10,
       "title": "Seberapa Pantas",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 11,
       "title": "Separuh Nafas",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 12,
       "title": "Kangen",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 13,
       "title": "Satu",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 14,
       "title": "Aku Milikmu",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 15,
       "title": "Arjuna",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 16,
       "title": "Pangeran Cinta",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 17,
       "title": "Pupus",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 18,
       "title": "Mistikus Cinta",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 19,
       "title": "Separuh Nafas [Brutal Maximal] (feat. Virzha & Marcello Tahitoe)",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 20,
       "title": "Selimut Hati",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 21,
       "title": "Teh Hijau",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 22,
       "title": "Jatuh Suka",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 23,
       "title": "Hati-Hati di Jalan",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 24,
       "title": "Monokrom",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 25,
       "title": "Tujuh Belas",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 26,
       "title": "Manusia Kuat",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 27,
       "title": "Ruang Sendiri",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 28,
       "title": "Teman Hidup",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 29,
       "title": "Bintang Kejora (feat. Shella Marcela)",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     },
     {
       "index": 30,
       "title": "Serba Salah",
       "status": "playing",
+      "verified_audio_advancing": true,
       "error": null
     }
   ]

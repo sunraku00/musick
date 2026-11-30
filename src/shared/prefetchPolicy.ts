@@ -40,6 +40,15 @@ export function evaluatePrefetchDecision(
     return { shouldPrefetch: false, reason: 'Lagu terakhir dan repeat off' };
   }
 
+  // 5b. Kasus Tepi: Lagu terakhir pada mode acak + ulang semua akan mengocok ulang antrean;
+  // lewati prefetch agar tidak mengambil lagu yang salah sebelum permutasi siklus baru ditentukan.
+  if (state.currentIndex >= state.queue.length - 1 && state.repeatMode === 'all' && state.isShuffled) {
+    return {
+      shouldPrefetch: false,
+      reason: 'Lagu terakhir pada mode acak + ulang semua (siklus baru akan diacak ulang)',
+    };
+  }
+
   // 6. Tentukan lagu berikutnya
   const nextIndex = state.currentIndex + 1;
   let nextTrack: Track | undefined;

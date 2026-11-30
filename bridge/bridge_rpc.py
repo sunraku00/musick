@@ -8,12 +8,14 @@ Mati seketika saat stdin ditutup oleh proses induk (EOF).
 import json
 import re
 import sys
+import threading
 import time
 from ytmusicapi import YTMusic
 import yt_dlp
 
 yt = None
-ydl_resolver = None
+_ydl_local = threading.local()
+_stdout_lock = threading.Lock()
 LAST_REQUEST_TIME = 0.0
 THROTTLE_INTERVAL_SEC = 0.250  # 250 ms throttle antarpermintaan ke Innertube API
 
@@ -37,8 +39,8 @@ def get_yt():
 
 
 def get_ydl():
-    global ydl_resolver
-    if ydl_resolver is None:
+    resolver = getattr(_ydl_local, 'resolver', None)
+    if resolver is None:
         # Opsi yt-dlp yang dioptimasi untuk audio murni (Opus ~128 kbps itag 251 / AAC ~128 kbps itag 140)
         # Menolak fallback video format 18 (mp4 360p) dengan mengutamakan bestaudio murni
         ydl_opts = {
@@ -51,8 +53,9 @@ def get_ydl():
             'check_formats': False,
             'no_cookies': True,
         }
-        ydl_resolver = yt_dlp.YoutubeDL(ydl_opts)
-    return ydl_resolver
+        resolver = yt_dlp.YoutubeDL(ydl_opts)
+        _ydl_local.resolver = resolver
+    return resolver
 
 
 def parse_duration_to_sec(dur_str):
@@ -520,8 +523,9 @@ def handle_album(params):
 
 
 def write_response(data):
-    sys.stdout.write(json.dumps(data) + '\n')
-    sys.stdout.flush()
+    with _stdout_lock:
+        sys.stdout.write(json.dumps(data) + '\n')
+        sys.stdout.flush()
 
 
 def process_rpc_request(req):
@@ -573,7 +577,12 @@ def main():
             write_response({'id': None, 'error': {'code': 'NETWORK', 'message': f"Invalid JSON: {str(e)}"}})
             continue
 
-        process_rpc_request(req)
+        if req.get('method') == 'prefetch':
+            # Jalankan prefetch di thread daemon terpisah agar resolve/search pengguna tidak pernah tertahan
+            t = threading.Thread(target=process_rpc_request, args=(req,), daemon=True)
+            t.start()
+        else:
+            process_rpc_request(req)
 
 
 if __name__ == '__main__':

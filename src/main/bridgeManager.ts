@@ -50,7 +50,9 @@ export class BridgeManager {
   private nextId = 1;
   private pending = new Map<number, PendingRequest>();
   private queue: QueuedRequest[] = [];
+  private prefetchQueue: QueuedRequest[] = [];
   private isExecuting = false;
+  private isPrefetchExecuting = false;
   private isShuttingDown = false;
   private restartAttempts = 0;
   private scriptPath: string;
@@ -220,6 +222,7 @@ export class BridgeManager {
     }
     this.child = null;
     this.isExecuting = false;
+    this.isPrefetchExecuting = false;
     for (const [, req] of this.pending) {
       clearTimeout(req.timeoutId);
       req.reject(new MusicSourceError('NETWORK', 'Bridge Python terhenti'));
@@ -229,6 +232,10 @@ export class BridgeManager {
       req.reject(new MusicSourceError('NETWORK', 'Bridge Python terhenti'));
     }
     this.queue = [];
+    for (const req of this.prefetchQueue) {
+      req.reject(new MusicSourceError('NETWORK', 'Bridge Python terhenti'));
+    }
+    this.prefetchQueue = [];
   }
 
   private handleLine(line: string): void {
@@ -241,7 +248,11 @@ export class BridgeManager {
 
       this.pending.delete(reqId);
       clearTimeout(pending.timeoutId);
-      this.isExecuting = false;
+      if (pending.method === 'prefetch') {
+        this.isPrefetchExecuting = false;
+      } else {
+        this.isExecuting = false;
+      }
 
       if (resp.error) {
         const code = resp.error.code || 'NETWORK';
@@ -258,7 +269,8 @@ export class BridgeManager {
       this.isExecuting = false;
     } finally {
       this.processQueue();
-      if (this.pending.size === 0 && this.queue.length === 0) {
+      this.processPrefetchQueue();
+      if (this.pending.size === 0 && this.queue.length === 0 && this.prefetchQueue.length === 0) {
         this.resetIdleTimer();
       }
     }
@@ -267,7 +279,30 @@ export class BridgeManager {
   async call<T>(method: string, params: Record<string, unknown> = {}, timeoutMs = 25000): Promise<T> {
     const priority = method === 'resolve' || method === 'health' ? 'high' : 'normal';
 
-    // 1. Buang pencarian lama yang belum terkirim jika ada kueri pencarian baru (stale search discard)
+    // 1. Jalur khusus prefetch: non-blokir terhadap antrean foreground, maks 1 aktif + 1 antre terbaru
+    if (method === 'prefetch') {
+      for (const item of this.prefetchQueue) {
+        item.reject(new MusicSourceError('SUPERSEDED', 'Permintaan prefetch lama digantikan'));
+      }
+      this.prefetchQueue = [];
+
+      const id = this.nextId++;
+      return new Promise<T>((resolve, reject) => {
+        this.prefetchQueue.push({
+          id,
+          method,
+          params,
+          priority: 'normal',
+          timeoutMs,
+          resolve,
+          reject,
+          enqueuedAt: Date.now(),
+        });
+        this.processPrefetchQueue();
+      });
+    }
+
+    // 2. Buang pencarian lama yang belum terkirim jika ada kueri pencarian baru (stale search discard)
     if (method === 'search') {
       this.queue = this.queue.filter((item) => {
         if (item.method === 'search') {
@@ -278,15 +313,19 @@ export class BridgeManager {
       });
     }
 
-    // 2. Buang permintaan resolve lama & prefetch yang masih mengantre jika ada resolve baru (B5: latest-wins resolve)
+    // 3. Buang permintaan resolve lama & prefetch yang masih mengantre jika ada resolve baru (B5: latest-wins resolve)
     if (method === 'resolve') {
       this.queue = this.queue.filter((item) => {
-        if (item.method === 'resolve' || item.method === 'prefetch') {
-          item.reject(new MusicSourceError('SUPERSEDED', 'Permintaan resolve/prefetch dibatalkan karena lagu digantikan'));
+        if (item.method === 'resolve') {
+          item.reject(new MusicSourceError('SUPERSEDED', 'Permintaan resolve dibatalkan karena lagu digantikan'));
           return false;
         }
         return true;
       });
+      for (const item of this.prefetchQueue) {
+        item.reject(new MusicSourceError('SUPERSEDED', 'Permintaan prefetch dibatalkan karena lagu digantikan'));
+      }
+      this.prefetchQueue = [];
     }
 
     const id = this.nextId++;
@@ -319,31 +358,41 @@ export class BridgeManager {
     });
   }
 
-  private processQueue(): void {
-    if (this.isExecuting || this.queue.length === 0 || this.isShuttingDown) return;
-
+  private dispatchRequest(req: QueuedRequest, isPrefetch: boolean): void {
     if (!this.isRunning() || !this.child?.stdin?.writable) {
       this.start();
       if (!this.child || !this.child.stdin?.writable) {
-        const nextReq = this.queue.shift();
-        nextReq?.reject(new MusicSourceError('NETWORK', 'Bridge Python tidak dapat dimulai'));
+        req.reject(new MusicSourceError('NETWORK', 'Bridge Python tidak dapat dimulai'));
         return;
       }
     }
 
-    const req = this.queue.shift()!;
     req.dispatchedAt = Date.now();
-    this.isExecuting = true;
+    if (isPrefetch) {
+      this.isPrefetchExecuting = true;
+    } else {
+      this.isExecuting = true;
+    }
     this.clearIdleTimer();
 
     const payload = JSON.stringify({ id: req.id, method: req.method, params: req.params }) + '\n';
 
     const timeoutId = setTimeout(() => {
       this.pending.delete(req.id);
-      this.isExecuting = false;
-      if (this.pending.size === 0 && this.queue.length === 0) this.resetIdleTimer();
+      if (isPrefetch) {
+        this.isPrefetchExecuting = false;
+      } else {
+        this.isExecuting = false;
+      }
+      if (this.pending.size === 0 && this.queue.length === 0 && this.prefetchQueue.length === 0) {
+        this.resetIdleTimer();
+      }
       req.reject(new MusicSourceError('NETWORK', `Waktu permintaan RPC ${req.method} habis (${req.timeoutMs}ms)`));
-      this.processQueue();
+      if (isPrefetch) {
+        this.processPrefetchQueue();
+      } else {
+        this.processQueue();
+      }
     }, req.timeoutMs);
 
     this.pending.set(req.id, {
@@ -360,11 +409,33 @@ export class BridgeManager {
     } catch (err) {
       clearTimeout(timeoutId);
       this.pending.delete(req.id);
-      this.isExecuting = false;
-      if (this.pending.size === 0 && this.queue.length === 0) this.resetIdleTimer();
+      if (isPrefetch) {
+        this.isPrefetchExecuting = false;
+      } else {
+        this.isExecuting = false;
+      }
+      if (this.pending.size === 0 && this.queue.length === 0 && this.prefetchQueue.length === 0) {
+        this.resetIdleTimer();
+      }
       req.reject(new MusicSourceError('NETWORK', `Gagal menulis ke stdin bridge: ${err}`));
-      this.processQueue();
+      if (isPrefetch) {
+        this.processPrefetchQueue();
+      } else {
+        this.processQueue();
+      }
     }
+  }
+
+  private processQueue(): void {
+    if (this.isExecuting || this.queue.length === 0 || this.isShuttingDown) return;
+    const req = this.queue.shift()!;
+    this.dispatchRequest(req, false);
+  }
+
+  private processPrefetchQueue(): void {
+    if (this.isPrefetchExecuting || this.prefetchQueue.length === 0 || this.isShuttingDown) return;
+    const req = this.prefetchQueue.shift()!;
+    this.dispatchRequest(req, true);
   }
 
   kill(): void {
