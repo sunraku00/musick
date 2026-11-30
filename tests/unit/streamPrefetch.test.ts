@@ -60,4 +60,54 @@ describe('Stream Prefetch & Cache Guardrails (B3 Optimization)', () => {
     const res = await source.prefetchStream('k1BfsO0mxWQ');
     expect(res).toBeNull();
   });
+
+  it('resolveStream dengan bypassCache membuang URL mati di cache dan mengambil URL segar dari bridge', async () => {
+    let seq = 0;
+    const fakeBridge = {
+      resolveStream: vi.fn().mockImplementation(async (id: string) => {
+        seq++;
+        return {
+          url: `https://googlevideo.com/videoplayback?seq=${seq}&id=${id}`,
+          formatId: '251',
+          acodec: 'opus',
+          abr: 160,
+          expiresAt: Date.now() + 3600 * 1000,
+        };
+      }),
+      prefetchStream: vi.fn(),
+    } as unknown as BridgeManager;
+
+    const source = new YtMusicSource({ bridge: fakeBridge });
+    const first = await source.resolveStream('ytmusic:k1BfsO0mxWQ');
+    expect(first.url).toContain('seq=1');
+    expect(first.fromCache).toBe(false);
+
+    // Pemanggilan normal memakai cache
+    const cached = await source.resolveStream('k1BfsO0mxWQ');
+    expect(cached.url).toContain('seq=1');
+    expect(cached.fromCache).toBe(true);
+    expect(fakeBridge.resolveStream).toHaveBeenCalledTimes(1);
+
+    // Retry saat stream mati (403 / stalled) wajib melewati cache
+    const refreshed = await source.resolveStream('ytmusic:k1BfsO0mxWQ', { bypassCache: true });
+    expect(refreshed.url).toContain('seq=2');
+    expect(refreshed.fromCache).toBe(false);
+    expect(fakeBridge.resolveStream).toHaveBeenCalledTimes(2);
+  });
+
+  it('invalidateStream menghapus entri baik dipanggil dengan prefix ytmusic: maupun ID bersih', async () => {
+    const fakeBridge = {
+      resolveStream: vi.fn().mockImplementation(async (id: string) => ({
+        url: `https://googlevideo.com/videoplayback?id=${id}&t=${Math.random()}`,
+        expiresAt: Date.now() + 3600 * 1000,
+      })),
+      prefetchStream: vi.fn(),
+    } as unknown as BridgeManager;
+
+    const source = new YtMusicSource({ bridge: fakeBridge });
+    await source.resolveStream('ytmusic:abc12345678');
+    source.invalidateStream('ytmusic:abc12345678');
+    await source.resolveStream('abc12345678');
+    expect(fakeBridge.resolveStream).toHaveBeenCalledTimes(2);
+  });
 });

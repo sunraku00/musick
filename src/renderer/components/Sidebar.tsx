@@ -9,7 +9,7 @@ export const Sidebar: React.FC = () => {
   const { currentPage, navigateTo, selectedPlaylistId, navigateToPlaylist } = useNavigation();
   const { playlists, likedTracks } = useLibrary();
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [appVersion, setAppVersion] = useState('0.2.12');
+  const [appVersion, setAppVersion] = useState('0.2.15');
 
   useEffect(() => {
     if (window.musicApi?.getAppInfo) {

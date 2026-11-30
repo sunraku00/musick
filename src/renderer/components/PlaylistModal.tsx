@@ -194,7 +194,7 @@ interface AddToPlaylistModalProps {
 }
 
 export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, isOpen, onClose, onSuccess }) => {
-  const { playlists, addTrackToPlaylist, createPlaylist, createPlaylistAndAddTrack, isLoading } = useLibrary();
+  const { playlists, addTrackToPlaylist, createPlaylistAndAddTrack, isLoading } = useLibrary();
   const [isCreating, setIsCreating] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [duplicateTarget, setDuplicateTarget] = useState<Playlist | null>(null);
@@ -232,7 +232,7 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
     const target = duplicateTarget;
     setDuplicateTarget(null);
     try {
-      const res = await addTrackToPlaylist(target.id, track);
+      await addTrackToPlaylist(target.id, track);
       onSuccess(target.name, true);
       onClose();
     } catch (err) {

@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as readline from 'readline';
 import { fileURLToPath } from 'url';
 import { MusicSourceError } from '../shared/errors';
-import type { SearchResult, StreamInfo, Track } from '../shared/types';
+import type { Album, Artist, SearchResult, StreamInfo, Track } from '../shared/types';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,6 +27,7 @@ interface QueuedRequest {
   resolve: (value: any) => void;
   reject: (reason: any) => void;
   enqueuedAt: number;
+  dispatchedAt?: number;
 }
 
 export interface BridgeManagerOptions {

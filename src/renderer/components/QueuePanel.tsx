@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react';
 import { usePlayer } from '../contexts/PlayerContext';
-import type { Track } from '../../shared/types';
 
 function formatDuration(sec?: number): string {
   if (!sec || isNaN(sec)) return '--:--';

@@ -13,10 +13,11 @@ declare const __COMMIT_HASH__: string;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Keamanan Rilis: Blokir bendera remote-debugging-port di build rilis secara default.
-// Hanya build uji khusus dengan variabel MUSICK_TEST_HARNESS=1 yang dapat membuka port CDP.
+// Keamanan Rilis: Blokir bendera remote-debugging di build rilis secara default.
+// Hanya mode uji khusus dengan variabel MUSICK_TEST_HARNESS=1 yang dapat membuka CDP.
 if (!process.env.MUSICK_TEST_HARNESS) {
   app.commandLine.removeSwitch('remote-debugging-port');
+  app.commandLine.removeSwitch('remote-debugging-pipe');
 }
 
 // Registrasi skema app:// sebagai privileged sebelum app siap
@@ -125,7 +126,9 @@ app.setName('Musick');
 
 // Verifikasi Keamanan Profil: Tolak remote debugging / CDP jika menunjuk ke profil asli pengguna
 const safetyCheck = checkProfileSafety({
-  hasRemoteDebuggingSwitch: app.commandLine.hasSwitch('remote-debugging-port'),
+  hasRemoteDebuggingSwitch:
+    app.commandLine.hasSwitch('remote-debugging-port') ||
+    app.commandLine.hasSwitch('remote-debugging-pipe'),
   argv: process.argv,
   env: process.env as Record<string, string | undefined>,
   appDataPath: app.getPath('appData'),

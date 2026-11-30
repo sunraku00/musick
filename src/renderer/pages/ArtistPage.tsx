@@ -3,7 +3,6 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import type { Artist, Track } from '../../shared/types';
-import { ID_STRINGS } from '../../shared/i18n/id';
 import { AddToPlaylistModal } from '../components/PlaylistModal';
 
 export const ArtistPage: React.FC = () => {

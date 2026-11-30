@@ -201,6 +201,8 @@ const TrackRowItem = React.memo<TrackRowItemProps>(({ track, idx, isCurrent, isL
   );
 });
 
+type TabType = 'all' | 'tracks' | 'artists' | 'albums';
+
 export const SearchPage: React.FC = () => {
   const { searchQuery, setSearchQuery, navigateToArtist, navigateToAlbum } = useNavigation();
   const { setQueue, state: playerState, showToast, playNext, addToQueue } = usePlayer();
@@ -210,7 +212,7 @@ export const SearchPage: React.FC = () => {
   const [results, setResults] = useState<SearchResult | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'all' | 'tracks' | 'artists' | 'albums'>('all');
+  const [activeTab, setActiveTab] = useState<TabType>('all');
   const [modalTrack, setModalTrack] = useState<Track | null>(null);
 
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);

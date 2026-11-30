@@ -91,70 +91,84 @@ export class YtMusicSource implements MusicSource {
     return album;
   }
 
-  /**
-   * Mengurai alamat stream audio.
-   * Dilengkapi deteksi kedaluwarsa URL (expire timestamp) dan pengambilan ulang otomatis.
-   */
-  async resolveStream(sourceId: string): Promise<StreamInfo> {
+  private static readonly MAX_STREAM_CACHE_ENTRIES = 50;
+
+  private cleanVideoId(sourceId: string): string {
+    return sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
+  }
+
+  private pruneStreamCache(now: number): void {
+    for (const [key, entry] of this.streamCache) {
+      if (!entry.expiresAt || entry.expiresAt <= now + 60000) {
+        this.streamCache.delete(key);
+      }
+    }
+    while (this.streamCache.size >= YtMusicSource.MAX_STREAM_CACHE_ENTRIES) {
+      const oldestKey = this.streamCache.keys().next().value;
+      if (!oldestKey) break;
+      this.streamCache.delete(oldestKey);
+    }
+  }
+
+  private async fetchStream(
+    sourceId: string,
+    options: { priority: 'high' | 'normal'; bypassCache?: boolean }
+  ): Promise<StreamInfo> {
     if (!sourceId) {
       throw new MusicSourceError('UNAVAILABLE', 'ID lagu kosong');
     }
 
-    const cleanId = sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
+    const cleanId = this.cleanVideoId(sourceId);
     if (this.bridge === bridgeManager && !/^[a-zA-Z0-9_-]{11}$/.test(cleanId)) {
       throw new MusicSourceError('UNAVAILABLE', `ID lagu '${cleanId}' bukan format video YouTube yang valid`);
     }
-    const now = Date.now();
-    const cached = this.streamCache.get(sourceId) || this.streamCache.get(cleanId);
 
-    // Jika URL stream di cache masih valid minimal 60 detik lagi, gunakan cache
-    if (cached && cached.expiresAt && cached.expiresAt > now + 60000) {
-      return { ...cached, fromCache: true };
+    const now = Date.now();
+    if (options.bypassCache) {
+      this.streamCache.delete(cleanId);
+    } else {
+      const cached = this.streamCache.get(cleanId);
+      if (cached && cached.expiresAt && cached.expiresAt > now + 60000) {
+        return { ...cached, fromCache: true };
+      }
     }
 
-    // CATATAN B3: resolveStream TIDAK menggunakan this.throttle() agar tidak tertahan di belakang pencarian
-    const streamInfo = await this.bridge.resolveStream(cleanId);
+    // CATATAN B3: resolveStream/prefetchStream TIDAK menggunakan this.throttle() agar tidak tertahan di belakang pencarian
+    const streamInfo =
+      options.priority === 'high'
+        ? await this.bridge.resolveStream(cleanId)
+        : await this.bridge.prefetchStream(cleanId);
+
     if (!streamInfo || !streamInfo.url) {
       throw new MusicSourceError('UNAVAILABLE', 'Alamat stream audio tidak ditemukan');
     }
 
+    this.pruneStreamCache(now);
     const resolved: StreamInfo = {
       ...streamInfo,
-      expiresAt: streamInfo.expiresAt || (now + 3600 * 1000),
+      expiresAt: streamInfo.expiresAt || now + 3600 * 1000,
       fromCache: false,
     };
-    this.streamCache.set(sourceId, resolved);
     this.streamCache.set(cleanId, resolved);
     return resolved;
   }
 
+  /**
+   * Mengurai alamat stream audio.
+   * Dilengkapi deteksi kedaluwarsa URL (expire timestamp) dan bypassCache saat retry error.
+   */
+  async resolveStream(sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo> {
+    return this.fetchStream(sourceId, { priority: 'high', bypassCache: options?.bypassCache });
+  }
+
   async prefetchStream(sourceId: string): Promise<StreamInfo | null> {
     if (!sourceId) return null;
-    const cleanId = sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
-    if (this.bridge === bridgeManager && !/^[a-zA-Z0-9_-]{11}$/.test(cleanId)) return null;
-
-    const now = Date.now();
-    const cached = this.streamCache.get(sourceId) || this.streamCache.get(cleanId);
-    if (cached && cached.expiresAt && cached.expiresAt > now + 60000) {
-      return { ...cached, fromCache: true };
-    }
-
     try {
-      const streamInfo = await this.bridge.prefetchStream(cleanId);
-      if (streamInfo && streamInfo.url) {
-        const prefetched: StreamInfo = {
-          ...streamInfo,
-          expiresAt: streamInfo.expiresAt || (now + 3600 * 1000),
-          fromCache: false,
-        };
-        this.streamCache.set(sourceId, prefetched);
-        this.streamCache.set(cleanId, prefetched);
-        return prefetched;
-      }
+      return await this.fetchStream(sourceId, { priority: 'normal' });
     } catch {
-      // Prefetch gagal diabaikan secara elegan tanpa melempar error
+      // Prefetch gagal/dibatalkan diabaikan secara elegan tanpa melempar error
+      return null;
     }
-    return null;
   }
 
   clearStreamCache(): void {
@@ -162,6 +176,7 @@ export class YtMusicSource implements MusicSource {
   }
 
   invalidateStream(sourceId: string): void {
-    this.streamCache.delete(sourceId);
+    if (!sourceId) return;
+    this.streamCache.delete(this.cleanVideoId(sourceId));
   }
 }

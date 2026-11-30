@@ -1,5 +1,6 @@
 export type MusicSourceErrorCode =
   | 'NETWORK'
+  | 'TIMEOUT'
   | 'UNAVAILABLE'
   | 'RATE_LIMITED'
   | 'SOURCE_CHANGED'
@@ -25,7 +26,7 @@ export class MusicSourceError extends Error {
     super(message);
     this.name = 'MusicSourceError';
     this.code = code;
-    this.retryable = options?.retryable ?? (code === 'NETWORK' || code === 'RATE_LIMITED');
+    this.retryable = options?.retryable ?? (code === 'NETWORK' || code === 'TIMEOUT' || code === 'RATE_LIMITED');
     if (options?.cause) {
       this.cause = options.cause;
     }
@@ -35,6 +36,8 @@ export class MusicSourceError extends Error {
     switch (this.code) {
       case 'NETWORK':
         return 'Koneksi internet bermasalah. Periksa jaringan Anda dan coba lagi.';
+      case 'TIMEOUT':
+        return 'Waktu permintaan habis saat mengambil audio. Silakan coba lagi.';
       case 'UNAVAILABLE':
         return 'Lagu atau konten ini tidak tersedia di sumber musik.';
       case 'RATE_LIMITED':

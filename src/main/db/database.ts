@@ -12,7 +12,7 @@ export interface SavedPlaybackState {
 }
 
 export class DatabaseService {
-  private db: DatabaseSync;
+  private db!: DatabaseSync;
   private readonly dbPath: string;
 
   constructor(dbPath: string) {

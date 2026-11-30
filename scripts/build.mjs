@@ -15,6 +15,10 @@ try {
 process.env.COMMIT_HASH = commitHash;
 
 async function buildAll() {
+  console.log('--- Memeriksa Tipe TypeScript (tsc --noEmit) ---');
+  execSync('npx tsc --noEmit -p tsconfig.app.json', { stdio: 'inherit' });
+  execSync('npx tsc --noEmit -p tsconfig.node.json', { stdio: 'inherit' });
+
   console.log(`--- Membangun Renderer Musick v${pkg.version} (${commitHash}) ---`);
   await build({
     base: './',

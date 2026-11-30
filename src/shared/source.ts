@@ -7,5 +7,5 @@ export interface MusicSource {
   getTrack(sourceId: string): Promise<Track>;
   getArtist(sourceId: string): Promise<Artist>;
   getAlbum(sourceId: string): Promise<Album>;
-  resolveStream(sourceId: string): Promise<StreamInfo>;
+  resolveStream(sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo>;
 }

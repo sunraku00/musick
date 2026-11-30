@@ -124,8 +124,8 @@ export function registerIpcHandlers(
     return sourceManager.getActiveSource().getAlbum(sourceId);
   });
 
-  handleIpc(IPC_CHANNELS.RESOLVE_STREAM, async (sourceId: string) => {
-    return sourceManager.getActiveSource().resolveStream(sourceId);
+  handleIpc(IPC_CHANNELS.RESOLVE_STREAM, async (sourceId: string, options?: { bypassCache?: boolean }) => {
+    return sourceManager.getActiveSource().resolveStream(sourceId, options);
   });
 
   handleIpc(IPC_CHANNELS.PREFETCH_STREAM, async (sourceId: string) => {
@@ -137,6 +137,9 @@ export function registerIpcHandlers(
   });
 
   handleIpc(IPC_CHANNELS.CLEAR_STREAM_CACHE, async () => {
+    if (!process.env.MUSICK_TEST_HARNESS) {
+      return false;
+    }
     const active = sourceManager.getActiveSource();
     if (active && 'clearStreamCache' in active && typeof (active as any).clearStreamCache === 'function') {
       (active as any).clearStreamCache();
@@ -157,11 +160,11 @@ export function registerIpcHandlers(
   });
 
   handleIpc(IPC_CHANNELS.GET_APP_INFO, async (): Promise<AppInfo> => {
-    let ver = '0.2.14';
+    let ver = '0.2.15';
     try {
       ver = app.getVersion();
     } catch {
-      ver = '0.2.14';
+      ver = '0.2.15';
     }
     let dataPath = '';
     try {

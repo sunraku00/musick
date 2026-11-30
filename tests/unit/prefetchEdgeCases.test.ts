@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { evaluatePrefetchDecision } from '../../src/shared/prefetchPolicy';
-import type { PlayerState, Track } from '../../src/shared/types';
+import type { PlayerState } from '../../src/shared/playerStateMachine';
+import type { Track } from '../../src/shared/types';
 
 describe('B3 Prefetch Guardrails, Edge Cases & Protective Regression Tests', () => {
   const track1: Track = { id: 'ytmusic:track1', title: 'Lagu 1', artist: 'Artis A', durationSec: 200, sourceId: 'track1' };

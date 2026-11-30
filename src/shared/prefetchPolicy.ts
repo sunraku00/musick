@@ -1,4 +1,5 @@
-import type { PlayerState, Track } from './types';
+import type { PlayerState } from './playerStateMachine';
+import type { Track } from './types';
 
 export interface PrefetchDecision {
   shouldPrefetch: boolean;

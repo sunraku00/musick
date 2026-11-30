@@ -44,7 +44,7 @@ export interface PlayerState {
 
 export type PlayerEvent =
   | { type: 'STATE_CHANGED'; state: PlayerState }
-  | { type: 'NEED_RESOLVE'; track: Track; startPositionSec: number; playRequestId: number }
+  | { type: 'NEED_RESOLVE'; track: Track; startPositionSec: number; playRequestId: number; isRetry?: boolean }
   | { type: 'TOAST'; message: string };
 
 export class PlayerStateMachine {
@@ -163,7 +163,7 @@ export class PlayerStateMachine {
    * Untuk Playlist, Lagu Disukai, dan Album: duplikat dipertahankan sepenuhnya sesuai DB / pilihan pengguna.
    */
   setQueue(
-    tracks: Track[],
+    tracks: readonly Track[],
     startIndex = 0,
     selectionType: 'user_click' | 'natural_transition' | 'user_nav' = 'user_click',
     options?: { deduplicate?: boolean }
@@ -450,7 +450,7 @@ export class PlayerStateMachine {
       return;
     }
 
-    // 3. Retry 1x pada lagu yang sama
+    // 3. Retry 1x pada lagu yang sama (paksa bypass cache stream yang rusak)
     if (this.retryCount < 1) {
       this.retryCount += 1;
       this.status = 'loading';
@@ -460,6 +460,7 @@ export class PlayerStateMachine {
         track: currentTrack,
         startPositionSec: this.positionSec,
         playRequestId: this.playRequestId,
+        isRetry: true,
       });
       return;
     }

@@ -12,12 +12,10 @@ export const HomePage: React.FC = () => {
   const { playTrack } = usePlayer();
 
   const [recentTracks, setRecentTracks] = useState<Track[]>([]);
-  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [isCreatePlaylistOpen, setIsCreatePlaylistOpen] = useState(false);
 
   const fetchHistory = useCallback(async () => {
     if (!window.musicApi) {
-      setIsLoadingHistory(false);
       return;
     }
     try {
@@ -25,8 +23,6 @@ export const HomePage: React.FC = () => {
       setRecentTracks(history || []);
     } catch (err) {
       console.warn('Gagal memuat riwayat putar di beranda:', err);
-    } finally {
-      setIsLoadingHistory(false);
     }
   }, []);
 

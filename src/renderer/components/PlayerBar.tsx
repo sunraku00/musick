@@ -104,7 +104,6 @@ export const PlayerBar: React.FC = () => {
 
   const isPlaying = status === 'playing';
   const effectiveDuration = durationSec || currentTrack?.durationSec || 0;
-  const progressPercent = effectiveDuration > 0 ? (positionSec / effectiveDuration) * 100 : 0;
 
   return (
     <footer

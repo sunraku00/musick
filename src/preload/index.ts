@@ -20,7 +20,16 @@ async function invokeIpc<T>(channel: string, ...args: unknown[]): Promise<T> {
   return result.data as T;
 }
 
+const isTestHarness = (() => {
+  try {
+    return Boolean(process.env.MUSICK_TEST_HARNESS);
+  } catch {
+    return false;
+  }
+})();
+
 const api: MusicApi = {
+  isTestHarness,
   search: (query: string, filter?: string): Promise<SearchResult> => {
     return invokeIpc<SearchResult>(IPC_CHANNELS.SEARCH, query, filter);
   },
@@ -33,8 +42,8 @@ const api: MusicApi = {
   getAlbum: (sourceId: string): Promise<Album> => {
     return invokeIpc<Album>(IPC_CHANNELS.GET_ALBUM, sourceId);
   },
-  resolveStream: (sourceId: string): Promise<StreamInfo> => {
-    return invokeIpc<StreamInfo>(IPC_CHANNELS.RESOLVE_STREAM, sourceId);
+  resolveStream: (sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo> => {
+    return invokeIpc<StreamInfo>(IPC_CHANNELS.RESOLVE_STREAM, sourceId, options);
   },
   prefetchStream: (sourceId: string): Promise<StreamInfo | null> => {
     return invokeIpc<StreamInfo | null>(IPC_CHANNELS.PREFETCH_STREAM, sourceId);
@@ -108,8 +117,8 @@ const api: MusicApi = {
   dbAddTrackToPlaylist: (playlistId: number, track: Track): Promise<{ added: boolean; isDuplicate: boolean; playlistTrackId: number }> => {
     return invokeIpc<{ added: boolean; isDuplicate: boolean; playlistTrackId: number }>(IPC_CHANNELS.DB_ADD_TRACK_TO_PLAYLIST, playlistId, track);
   },
-  dbRemoveTrackFromPlaylist: (playlistTrackId: number): Promise<void> => {
-    return invokeIpc<void>(IPC_CHANNELS.DB_REMOVE_TRACK_FROM_PLAYLIST, playlistTrackId);
+  dbRemoveTrackFromPlaylist: (playlistTrackId: number, playlistId?: number): Promise<void> => {
+    return invokeIpc<void>(IPC_CHANNELS.DB_REMOVE_TRACK_FROM_PLAYLIST, playlistTrackId, playlistId);
   },
   dbDeletePlaylist: (playlistId: number): Promise<void> => {
     return invokeIpc<void>(IPC_CHANNELS.DB_DELETE_PLAYLIST, playlistId);

@@ -141,6 +141,45 @@ describe('Security Profile Guard & Test Automation Audit', () => {
       expect(res.allowed).toBe(true);
       expect(res.targetUserDataPath).toBe(realProfile);
     });
+
+    it('menolak start jika --remote-debugging-pipe aktif tanpa MUSICK_USER_DATA', () => {
+      const res = checkProfileSafety({
+        hasRemoteDebuggingSwitch: false,
+        argv: ['Musick.exe', '--remote-debugging-pipe'],
+        env: {},
+        appDataPath: fakeAppData,
+      });
+      expect(res.allowed).toBe(false);
+      expect(res.reason).toContain('DILARANG');
+    });
+
+    it('menolak start jika --user-data-dir menunjuk ke profil asli meskipun MUSICK_USER_DATA terisolasi', () => {
+      const res = checkProfileSafety({
+        hasRemoteDebuggingSwitch: true,
+        argv: ['Musick.exe', '--remote-debugging-port=9222', `--user-data-dir=${path.join(fakeAppData, 'Musick')}`],
+        env: {
+          MUSICK_TEST_HARNESS: '1',
+          MUSICK_USER_DATA: isolatedProfile,
+        },
+        appDataPath: fakeAppData,
+      });
+      expect(res.allowed).toBe(false);
+      expect(res.reason).toContain('--user-data-dir');
+    });
+
+    it('menolak start jika MUSICK_USER_DATA berada di dalam subfolder profil asli', () => {
+      const res = checkProfileSafety({
+        hasRemoteDebuggingSwitch: true,
+        argv: ['Musick.exe', '--remote-debugging-port=9222'],
+        env: {
+          MUSICK_TEST_HARNESS: '1',
+          MUSICK_USER_DATA: path.join(fakeAppData, 'Musick', 'subfolder_uji'),
+        },
+        appDataPath: fakeAppData,
+      });
+      expect(res.allowed).toBe(false);
+      expect(res.reason).toContain('DILARANG');
+    });
   });
 
   describe('Pemeriksaan Audit Statis Skrip di scripts/ (Item B & D)', () => {

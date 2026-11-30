@@ -76,12 +76,14 @@ export interface SavedPlayback {
 }
 
 export interface MusicApi {
+  readonly isTestHarness?: boolean;
   search(query: string, filter?: string): Promise<SearchResult>;
   getTrack(sourceId: string): Promise<Track>;
   getArtist(sourceId: string): Promise<Artist>;
   getAlbum(sourceId: string): Promise<Album>;
-  resolveStream(sourceId: string): Promise<StreamInfo>;
+  resolveStream(sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo>;
   prefetchStream?(sourceId: string): Promise<StreamInfo | null>;
+  clearStreamCache?(): Promise<boolean>;
   getActiveSource(): Promise<string>;
   setActiveSource(sourceId: string): Promise<void>;
   listSources(): Promise<SourceMeta[]>;
@@ -104,7 +106,7 @@ export interface MusicApi {
   dbGetPlaylists(): Promise<Playlist[]>;
   dbGetPlaylist(playlistId: number): Promise<PlaylistDetails | null>;
   dbAddTrackToPlaylist(playlistId: number, track: Track): Promise<{ added: boolean; isDuplicate: boolean; playlistTrackId: number }>;
-  dbRemoveTrackFromPlaylist(playlistTrackId: number): Promise<void>;
+  dbRemoveTrackFromPlaylist(playlistTrackId: number, playlistId?: number): Promise<void>;
   dbDeletePlaylist(playlistId: number): Promise<void>;
   dbRenamePlaylist(playlistId: number, name: string): Promise<void>;
   dbReorderPlaylistTracks(playlistId: number, trackIdsInOrder: number[]): Promise<void>;
