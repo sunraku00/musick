@@ -109,6 +109,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
     const effectiveDur = Math.round(durationSec || currentTrack.durationSec || 0);
     setIsLoading(true);
     setIsAiGenerating(false);
+    setLyrics(null);
     setErrorMsg(null);
 
     if (!window.musicApi?.getLyrics) {

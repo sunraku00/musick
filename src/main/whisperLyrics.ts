@@ -2,8 +2,11 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { LyricsLine, LyricsResult } from '../shared/types';
 import type { SourceManager } from './ipcHandlers';
+
+const __dirnameLocal = path.dirname(fileURLToPath(import.meta.url));
 
 const FFMPEG_TIMEOUT_MS = 60_000;
 const WHISPER_TIMEOUT_MS = 120_000;
@@ -19,7 +22,7 @@ export interface WhisperBinPaths {
 export function resolveWhisperBinPaths(): WhisperBinPaths {
   const candidates = [
     process.resourcesPath ? path.join(process.resourcesPath, 'whisper-bin') : '',
-    path.resolve(__dirname, '../../whisper-bin'),
+    path.resolve(__dirnameLocal, '../../whisper-bin'),
     path.resolve(process.cwd(), 'whisper-bin'),
   ].filter(Boolean);
 
