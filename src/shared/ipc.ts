@@ -6,6 +6,7 @@ export const IPC_CHANNELS = {
   GET_ARTIST: 'music:get-artist',
   GET_ALBUM: 'music:get-album',
   GET_LYRICS: 'music:get-lyrics',
+  GENERATE_AI_LYRICS: 'music:generate-ai-lyrics',
   SEARCH_LYRICS: 'music:search-lyrics',
   GET_RELATED_TRACKS: 'music:get-related-tracks',
   DB_GET_CUSTOM_LYRICS: 'db:get-custom-lyrics',
@@ -92,6 +93,7 @@ export interface MusicApi {
   getArtist(sourceId: string): Promise<Artist>;
   getAlbum(sourceId: string): Promise<Album>;
   getLyrics(sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult>;
+  generateAiLyrics?(sourceId: string): Promise<LyricsResult>;
   searchLyricsCandidates?(query: string): Promise<LyricsCandidate[]>;
   getRelatedTracks?(sourceId: string): Promise<Track[]>;
   dbGetCustomLyrics?(sourceId: string): Promise<SavedTrackLyrics | null>;

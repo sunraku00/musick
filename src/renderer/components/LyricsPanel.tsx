@@ -50,6 +50,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
 
   const [lyrics, setLyrics] = useState<LyricsResult | null>(initialLyrics);
   const [isLoading, setIsLoading] = useState(false);
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [syncOffsetMs, setSyncOffsetMs] = useState(0);
@@ -122,6 +123,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
     const artistName = currentTrack.artists?.map((a) => a.name).join(', ') || '';
     const effectiveDur = Math.round(durationSec || currentTrack.durationSec || 0);
     setIsLoading(true);
+    setIsAiGenerating(false);
     setLyrics(null);
     setIsCustomActive(false);
     setErrorMsg(null);
@@ -170,11 +172,30 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
         }
 
         const res = await window.musicApi.getLyrics(sourceId, currentTrack.title, artistName, effectiveDur);
+        if (cancelled) return;
+        if (!res.available && typeof window.musicApi?.generateAiLyrics === 'function') {
+          setIsLoading(false);
+          setIsAiGenerating(true);
+          try {
+            const aiRes = await window.musicApi.generateAiLyrics(sourceId);
+            if (!cancelled) {
+              setIsAiGenerating(false);
+              finishWithLyrics(aiRes, Boolean(aiRes.available));
+            }
+          } catch (aiErr: unknown) {
+            if (!cancelled) {
+              setIsAiGenerating(false);
+              setErrorMsg(aiErr instanceof Error ? aiErr.message : 'Gagal membuat lirik dengan AI.');
+            }
+          }
+          return;
+        }
         finishWithLyrics(res, false);
       } catch (err: unknown) {
         if (!cancelled) {
           setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat lirik lagu.');
           setIsLoading(false);
+          setIsAiGenerating(false);
         }
       }
     };
@@ -587,6 +608,15 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
         ) : isLoading ? (
           <div id="lyrics-loading" role="status" style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--text-secondary)', fontSize: '13px' }}>
             Memuat lirik lagu...
+          </div>
+        ) : isAiGenerating ? (
+          <div id="lyrics-ai-generating" role="status" style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--text-secondary)', fontSize: '13px', lineHeight: 1.6 }}>
+            <div style={{ fontWeight: 700, color: 'var(--accent-text)', marginBottom: '6px' }}>
+              Membuat lirik dengan AI Whisper…
+            </div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Mentranskripsi vokal lagu secara lokal (±15–30 detik) dan menyimpannya ke database.
+            </div>
           </div>
         ) : errorMsg ? (
           <div
