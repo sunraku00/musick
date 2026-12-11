@@ -5,6 +5,7 @@ import { useLibrary } from '../contexts/LibraryContext';
 import { BoundedSearchCache, SearchCoordinator } from '../utils/searchManager';
 import { ID_STRINGS } from '../../shared/i18n/id';
 import { AddToPlaylistModal } from '../components/PlaylistModal';
+import { TrackActionMenu } from '../components/TrackActionMenu';
 import {
   AlbumIcon,
   AlertIcon,
@@ -12,9 +13,6 @@ import {
   HeartIcon,
   MusicNoteIcon,
   PlayIcon,
-  PlayNextIcon,
-  PlusIcon,
-  QueueIcon,
   SearchIcon,
 } from '../components/Icons';
 import { MusicSourceError } from '../../shared/errors';
@@ -211,90 +209,12 @@ const TrackRowItem = React.memo<TrackRowItemProps>(
             <HeartIcon size={15} filled={isLiked} />
           </button>
 
-          {onPlayNext && (
-            <button
-              type="button"
-              className="btn-play-next"
-              title="Putar Berikutnya"
-              aria-label={`Putar ${track.title} berikutnya`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onPlayNext();
-              }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                cursor: 'pointer',
-                padding: '6px',
-                borderRadius: 'var(--radius-sm)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'color 0.15s',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text-primary)')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
-            >
-              <PlayNextIcon size={15} />
-            </button>
-          )}
-
-          {onAddToQueue && (
-            <button
-              type="button"
-              className="btn-add-to-queue"
-              title="Tambah ke Antrean"
-              aria-label={`Tambah ${track.title} ke antrean`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onAddToQueue();
-              }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                cursor: 'pointer',
-                padding: '6px',
-                borderRadius: 'var(--radius-sm)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'color 0.15s',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text-primary)')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
-            >
-              <QueueIcon size={15} />
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="btn-add-to-playlist"
-            title="Tambah ke Playlist"
-            aria-label={`Tambah ${track.title} ke playlist`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onAddToPlaylist();
-            }}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              padding: '6px',
-              borderRadius: 'var(--radius-sm)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text-primary)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}
-          >
-            <PlusIcon size={15} />
-          </button>
+          <TrackActionMenu
+            trackTitle={track.title}
+            onPlayNext={onPlayNext}
+            onAddToQueue={onAddToQueue}
+            onAddToPlaylist={onAddToPlaylist}
+          />
 
           <span
             className="musick-tabular"
@@ -468,43 +388,7 @@ export const SearchPage: React.FC = () => {
   });
 
   return (
-    <div style={{ padding: '28px 32px', maxWidth: '1040px', margin: '0 auto' }}>
-      {/* Kolom Pencarian */}
-      <div style={{ position: 'relative', maxWidth: '500px', marginBottom: '24px' }}>
-        <input
-          id="input-search"
-          type="text"
-          value={inputVal}
-          onChange={(e) => setInputVal(e.target.value)}
-          placeholder={ID_STRINGS.search.placeholder}
-          aria-label="Cari lagu, artis, atau album"
-          style={{
-            width: '100%',
-            padding: '12px 18px 12px 44px',
-            borderRadius: 'var(--radius-pill)',
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-strong)',
-            color: 'var(--text-primary)',
-            fontSize: '14px',
-            transition: 'border-color 0.15s, background-color 0.15s',
-          }}
-        />
-        <span
-          style={{
-            position: 'absolute',
-            left: '16px',
-            top: '50%',
-            transform: 'translateY(-50%)',
-            color: 'var(--text-muted)',
-            pointerEvents: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-          }}
-        >
-          <SearchIcon size={17} />
-        </span>
-      </div>
-
+    <div style={{ padding: '24px 32px', maxWidth: '1040px', margin: '0 auto' }}>
       {/* Pesan Kesalahan dengan Tombol Coba Lagi (PRD F1) */}
       {errorMessage && (
         <div

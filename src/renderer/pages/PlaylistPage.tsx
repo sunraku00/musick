@@ -3,14 +3,11 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { TrackActionMenu } from '../components/TrackActionMenu';
 import {
-  ChevronDownIcon,
-  ChevronUpIcon,
-  CloseIcon,
+  GripVerticalIcon,
   PlayIcon,
   PlaylistIcon,
-  PlayNextIcon,
-  QueueIcon,
 } from '../components/Icons';
 
 function formatDuration(sec?: number): string {
@@ -35,6 +32,8 @@ export const PlaylistPage: React.FC = () => {
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameVal, setEditNameVal] = useState('');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (selectedPlaylistId) {
@@ -91,15 +90,13 @@ export const PlaylistPage: React.FC = () => {
     }
   };
 
-  const handleMoveTrack = async (index: number, direction: 'up' | 'down', e: React.MouseEvent) => {
-    e.stopPropagation();
+  const moveTrackByIndex = async (fromIndex: number, toIndex: number) => {
     if (!playlist || playlist.tracks.length < 2) return;
-    const targetIndex = direction === 'up' ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= playlist.tracks.length) return;
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || toIndex >= playlist.tracks.length) return;
 
     const newTracks = [...playlist.tracks];
-    const [moved] = newTracks.splice(index, 1);
-    newTracks.splice(targetIndex, 0, moved);
+    const [moved] = newTracks.splice(fromIndex, 1);
+    newTracks.splice(toIndex, 0, moved);
 
     const orderedIds = newTracks.map((t) => t.playlistTrackId);
     try {
@@ -257,20 +254,77 @@ export const PlaylistPage: React.FC = () => {
           {playlist.tracks.map((track, idx) => {
             const isCurrent = playerState.currentTrack?.id === track.id;
             const isTrackLoading = isCurrent && playerState.status === 'loading';
+            const isDragging = dragIndex === idx;
+            const isDropTarget = dropIndex === idx && dragIndex !== null && dragIndex !== idx;
+            const dropAbove = isDropTarget && dragIndex > idx;
+            const dropBelow = isDropTarget && dragIndex < idx;
             return (
               <div
                 key={track.playlistTrackId}
                 data-playlist-track-id={track.playlistTrackId}
                 className={`track-row playlist-track-row musick-track-row${isCurrent ? ' is-current' : ''}`}
                 tabIndex={0}
+                draggable={playlist.tracks.length > 1}
+                onDragStart={(e) => {
+                  setDragIndex(idx);
+                  setDropIndex(idx);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(idx));
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dropIndex !== idx) setDropIndex(idx);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const from = dragIndex;
+                  setDragIndex(null);
+                  setDropIndex(null);
+                  if (from !== null && from !== idx) {
+                    void moveTrackByIndex(from, idx);
+                  }
+                }}
+                onDragEnd={() => {
+                  setDragIndex(null);
+                  setDropIndex(null);
+                }}
+                style={{
+                  opacity: isDragging ? 0.45 : 1,
+                  borderTop: dropAbove ? '2px solid var(--accent-text)' : '2px solid transparent',
+                  borderBottom: dropBelow ? '2px solid var(--accent-text)' : '2px solid transparent',
+                }}
                 onClick={() => playTrack(track, playlist.tracks)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
+                  if (e.altKey && e.key === 'ArrowUp' && idx > 0) {
+                    e.preventDefault();
+                    void moveTrackByIndex(idx, idx - 1);
+                  } else if (e.altKey && e.key === 'ArrowDown' && idx < playlist.tracks.length - 1) {
+                    e.preventDefault();
+                    void moveTrackByIndex(idx, idx + 1);
+                  } else if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     playTrack(track, playlist.tracks);
                   }
                 }}
               >
+                {playlist.tracks.length > 1 && (
+                  <span
+                    className="playlist-drag-handle"
+                    title="Seret untuk mengurutkan (atau Alt+Atas/Bawah)"
+                    aria-hidden="true"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      color: 'var(--text-muted)',
+                      cursor: isDragging ? 'grabbing' : 'grab',
+                      padding: '4px 2px',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <GripVerticalIcon size={15} />
+                  </span>
+                )}
                 <div
                   className="musick-tabular"
                   style={{
@@ -335,70 +389,23 @@ export const PlaylistPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                  <button
-                    type="button"
-                    className="btn-move-track-up musick-icon-btn"
-                    title="Pindahkan ke atas"
-                    aria-label={`Pindahkan ${track.title} ke atas`}
-                    disabled={idx === 0}
-                    onClick={(e) => handleMoveTrack(idx, 'up', e)}
-                    style={{ minWidth: '30px', minHeight: '30px' }}
-                  >
-                    <ChevronUpIcon size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-move-track-down musick-icon-btn"
-                    title="Pindahkan ke bawah"
-                    aria-label={`Pindahkan ${track.title} ke bawah`}
-                    disabled={idx === playlist.tracks.length - 1}
-                    onClick={(e) => handleMoveTrack(idx, 'down', e)}
-                    style={{ minWidth: '30px', minHeight: '30px' }}
-                  >
-                    <ChevronDownIcon size={14} />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn-play-next musick-icon-btn"
-                    title="Putar Berikutnya"
-                    aria-label={`Putar ${track.title} berikutnya`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      playNext(track);
-                    }}
-                  >
-                    <PlayNextIcon size={15} />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn-add-to-queue musick-icon-btn"
-                    title="Tambah ke Antrean"
-                    aria-label={`Tambah ${track.title} ke antrean`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      addToQueue(track);
-                    }}
-                  >
-                    <QueueIcon size={15} />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn-remove-track musick-icon-btn"
-                    title="Hapus dari playlist ini"
-                    aria-label={`Hapus ${track.title} dari playlist`}
-                    onClick={(e) => handleRemoveTrack(track.playlistTrackId, e)}
-                    style={{ color: 'var(--danger)' }}
-                  >
-                    <CloseIcon size={15} />
-                  </button>
-
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                   <div className="musick-tabular" style={{ width: '44px', textAlign: 'right', fontSize: '12px', color: 'var(--text-muted)' }}>
                     {formatDuration(track.durationSec)}
                   </div>
+
+                  <TrackActionMenu
+                    trackTitle={track.title}
+                    onPlayNext={() => playNext(track)}
+                    onAddToQueue={() => addToQueue(track)}
+                    extraItems={[
+                      {
+                        label: 'Hapus dari playlist ini',
+                        danger: true,
+                        onClick: () => void handleRemoveTrack(track.playlistTrackId, { stopPropagation: () => {} } as React.MouseEvent),
+                      },
+                    ]}
+                  />
                 </div>
               </div>
             );

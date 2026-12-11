@@ -35,7 +35,7 @@ export const SearchIcon: React.FC<IconProps> = ({ size = 18 }) => (
 export const SettingsIcon: React.FC<IconProps> = ({ size = 18 }) => (
   <svg {...baseProps(size)}>
     <circle cx="12" cy="12" r="3" />
-    <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
   </svg>
 );
 
@@ -220,5 +220,24 @@ export const LyricsIcon: React.FC<IconProps> = ({ size = 17 }) => (
     <path d="M4 6h16M4 11h11M4 16h8" />
     <circle cx="17.5" cy="16.5" r="2.5" />
     <path d="M20 16.5V10" />
+  </svg>
+);
+
+export const GripVerticalIcon: React.FC<IconProps> = ({ size = 16 }) => (
+  <svg {...baseProps(size)} stroke="none" fill="currentColor">
+    <circle cx="9" cy="6" r="1.4" />
+    <circle cx="15" cy="6" r="1.4" />
+    <circle cx="9" cy="12" r="1.4" />
+    <circle cx="15" cy="12" r="1.4" />
+    <circle cx="9" cy="18" r="1.4" />
+    <circle cx="15" cy="18" r="1.4" />
+  </svg>
+);
+
+export const MoreVerticalIcon: React.FC<IconProps> = ({ size = 16 }) => (
+  <svg {...baseProps(size)} stroke="none" fill="currentColor">
+    <circle cx="12" cy="5.5" r="1.5" />
+    <circle cx="12" cy="12" r="1.5" />
+    <circle cx="12" cy="18.5" r="1.5" />
   </svg>
 );

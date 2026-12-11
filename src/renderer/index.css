@@ -712,6 +712,36 @@ textarea::placeholder {
   font-variant-numeric: tabular-nums;
 }
 
+.track-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.track-menu-item:hover {
+  background-color: var(--bg-hover);
+}
+
+.track-menu-item.is-danger {
+  color: var(--danger);
+}
+
+.track-menu-item.is-danger:hover {
+  background-color: var(--danger-bg);
+}
+
 /* Player Bar */
 .musick-player-bar {
   height: 84px;
