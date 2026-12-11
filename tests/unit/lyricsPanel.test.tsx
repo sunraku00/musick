@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
-import { LyricsPanel, findActiveLyricIndex } from '../../src/renderer/components/LyricsPanel';
+import { LyricsPanel, findActiveLyricIndex, getActiveWordCount } from '../../src/renderer/components/LyricsPanel';
 import type { LyricsLine, Track } from '../../src/shared/types';
 
 const mockTrack: Track = {
@@ -47,6 +47,13 @@ describe('Fitur Lirik (LyricsPanel & findActiveLyricIndex)', () => {
     expect(findActiveLyricIndex(lines, 12500)).toBe(1);
     expect(findActiveLyricIndex(lines, 30000)).toBe(2);
     expect(findActiveLyricIndex([], 5000)).toBe(-1);
+  });
+
+  it('getActiveWordCount menerangi kata secara bertahap mengikuti progres waktu baris', () => {
+    const text = 'Masih saja kuteringat kata';
+    expect(getActiveWordCount(text, 5000, 9000, 5000)).toBe(1);
+    expect(getActiveWordCount(text, 5000, 9000, 7000)).toBe(2);
+    expect(getActiveWordCount(text, 5000, 9000, 9000)).toBe(4);
   });
 
   it('merender pesan tidak tersedia bila available === false', () => {
@@ -99,7 +106,10 @@ describe('Fitur Lirik (LyricsPanel & findActiveLyricIndex)', () => {
       />
     );
     expect(html).toContain('id="lyrics-synced-list"');
-    expect(html).toContain('Baris kedua aktif');
+    expect(html).toContain('font-size:19px');
+    expect(html).toContain('Baris </span>');
+    expect(html).toContain('kedua </span>');
+    expect(html).toContain('aktif</span>');
     expect(html).toContain('Sumber: Musixmatch');
   });
 });

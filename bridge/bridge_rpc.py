@@ -674,6 +674,7 @@ def handle_lyrics(params):
         source_id = source_id.split(':', 1)[1]
 
     client, _ = get_yt()
+    static_fallback = None
 
     # Lapis 1: Cek langsung watch playlist dari videoId lagu saat ini
     if re.match(r'^[a-zA-Z0-9_-]{11}$', source_id):
@@ -683,11 +684,13 @@ def handle_lyrics(params):
             if lyrics_browse_id:
                 res = _extract_ytmusic_lyrics(client, lyrics_browse_id)
                 if res:
-                    return res
+                    if res.get('hasTimestamps'):
+                        return res
+                    static_fallback = res
         except Exception:
             pass
 
-    # Lapis 2: Jika videoId adalah video non-resmi/konser, cari versi song resmi di YTMusic
+    # Lapis 2: Jika videoId adalah video non-resmi/konser atau belum bertimestamp, cari versi song resmi di YTMusic
     if title:
         try:
             clean_t = _clean_title_for_lyrics(title)
@@ -705,15 +708,24 @@ def handle_lyrics(params):
                 if lyrics_browse_id:
                     res = _extract_ytmusic_lyrics(client, lyrics_browse_id)
                     if res:
-                        return res
+                        if res.get('hasTimestamps'):
+                            return res
+                        if static_fallback is None:
+                            static_fallback = res
         except Exception:
             pass
 
-    # Lapis 3: Fallback ke API publik LRCLIB (mendukung LRC bertimestamp & teks biasa)
+    # Lapis 3: Fallback ke API publik LRCLIB — utamakan jika punya lirik bertimestamp (syncedLyrics)
     if title:
-        res = _fetch_lrclib_lyrics(title, artist)
-        if res:
-            return res
+        lr_res = _fetch_lrclib_lyrics(title, artist)
+        if lr_res:
+            if lr_res.get('hasTimestamps'):
+                return lr_res
+            if static_fallback is None:
+                static_fallback = lr_res
+
+    if static_fallback is not None:
+        return static_fallback
 
     return {'available': False, 'hasTimestamps': False, 'lines': [], 'text': '', 'source': None}
 

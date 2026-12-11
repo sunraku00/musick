@@ -16,6 +16,21 @@ export function findActiveLyricIndex(lines: readonly LyricsLine[], positionMs: n
   return active;
 }
 
+export function getActiveWordCount(
+  text: string,
+  startMs: number,
+  endMs: number,
+  positionMs: number
+): number {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 0;
+  if (positionMs <= startMs) return 1;
+  const duration = Math.max(400, endMs - startMs);
+  if (positionMs >= startMs + duration) return words.length;
+  const ratio = (positionMs - startMs) / duration;
+  return Math.max(1, Math.min(words.length, Math.ceil(ratio * words.length)));
+}
+
 interface LyricsPanelProps {
   isOpen: boolean;
   onClose: () => void;
@@ -202,9 +217,13 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
             Lirik tidak tersedia untuk lagu ini.
           </div>
         ) : lyrics.hasTimestamps ? (
-          <div id="lyrics-synced-list" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div id="lyrics-synced-list" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {lyrics.lines.map((line, idx) => {
               const isActive = idx === activeIndex;
+              const words = (line.text || '...').split(/\s+/).filter(Boolean);
+              const activeWords = isActive
+                ? getActiveWordCount(line.text || '...', line.startMs, line.endMs, positionSec * 1000)
+                : 0;
               return (
                 <button
                   key={`${line.startMs}-${idx}`}
@@ -213,19 +232,33 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
                   onClick={() => seek(line.startMs / 1000)}
                   style={{
                     textAlign: 'left',
-                    background: isActive ? 'var(--accent-soft)' : 'transparent',
+                    background: 'transparent',
                     border: 'none',
                     borderRadius: 'var(--radius-sm)',
-                    padding: '8px 10px',
-                    color: isActive ? 'var(--accent-text)' : 'var(--text-secondary)',
-                    fontSize: isActive ? '15px' : '14px',
+                    padding: '4px 2px',
+                    color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
+                    fontSize: isActive ? '19px' : '16px',
                     fontWeight: isActive ? 700 : 500,
                     lineHeight: 1.5,
                     cursor: 'pointer',
-                    transition: 'background-color 0.14s ease, color 0.14s ease',
+                    transition: 'font-size 0.16s ease, color 0.16s ease',
                   }}
                 >
-                  {line.text || '...'}
+                  {isActive
+                    ? words.map((word, wIdx) => (
+                        <span
+                          key={wIdx}
+                          style={{
+                            color: wIdx < activeWords ? 'var(--text-primary)' : 'var(--text-muted)',
+                            fontWeight: wIdx < activeWords ? 700 : 500,
+                            transition: 'color 0.12s ease',
+                          }}
+                        >
+                          {word}
+                          {wIdx < words.length - 1 ? ' ' : ''}
+                        </span>
+                      ))
+                    : line.text || '...'}
                 </button>
               );
             })}
@@ -235,8 +268,9 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
             id="lyrics-static-text"
             style={{
               whiteSpace: 'pre-wrap',
-              fontSize: '14px',
-              lineHeight: 1.75,
+              fontSize: '16px',
+              fontWeight: 500,
+              lineHeight: 1.85,
               color: 'var(--text-primary)',
             }}
           >
