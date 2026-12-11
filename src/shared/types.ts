@@ -110,6 +110,7 @@ export interface FloatingLyricsPayload {
   readonly visible: boolean;
   readonly title: string;
   readonly artist: string;
+  readonly coverUrl?: string;
   readonly currentLine: string;
   readonly nextLine: string;
   readonly activeWords: number;

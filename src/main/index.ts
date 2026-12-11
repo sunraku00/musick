@@ -146,10 +146,10 @@ function createWindow(): void {
 function getOverlayBounds() {
   const display = screen.getPrimaryDisplay();
   const area = display.workArea;
-  const width = Math.min(680, Math.max(360, area.width - 40));
-  const height = 88;
+  const width = Math.min(820, Math.max(400, area.width - 40));
+  const height = 44;
   const x = Math.round(area.x + (area.width - width) / 2);
-  const y = area.y + 12;
+  const y = area.y;
   return { x, y, width, height };
 }
 

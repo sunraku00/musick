@@ -116,13 +116,14 @@ describe('Fitur Lirik (LyricsPanel & findActiveLyricIndex)', () => {
     expect(html).toContain('Sumber: Musixmatch');
   });
 
-  it('FloatingLyricsOverlay tidak merender apa pun saat visible === false dan merender lirik + baris berikutnya saat visible === true', () => {
+  it('FloatingLyricsOverlay tidak merender apa pun saat visible === false dan merender kapsul tipis notch-style saat visible === true', () => {
     const hiddenHtml = renderToStaticMarkup(
       <FloatingLyricsOverlay
         initialPayload={{
           visible: false,
           title: 'About You',
           artist: 'The 1975',
+          coverUrl: 'https://example.com/cover.jpg',
           currentLine: 'I know a place',
           nextLine: '',
           activeWords: 2,
@@ -139,6 +140,7 @@ describe('Fitur Lirik (LyricsPanel & findActiveLyricIndex)', () => {
           visible: true,
           title: 'About You',
           artist: 'The 1975',
+          coverUrl: 'https://example.com/cover.jpg',
           currentLine: 'I know a place',
           nextLine: "It's somewhere I go",
           activeWords: 2,
@@ -148,10 +150,11 @@ describe('Fitur Lirik (LyricsPanel & findActiveLyricIndex)', () => {
       />
     );
     expect(visibleHtml).toContain('id="floating-lyrics-overlay"');
+    expect(visibleHtml).toContain('id="floating-lyrics-pill"');
+    expect(visibleHtml).toContain('id="floating-lyrics-cover"');
+    expect(visibleHtml).toContain('border-radius:0 0 14px 14px');
     expect(visibleHtml).toContain('pointer-events:none');
-    expect(visibleHtml).toContain('About You · The 1975');
     expect(visibleHtml).toContain('I </span>');
     expect(visibleHtml).toContain('know </span>');
-    expect(visibleHtml).toContain('It&#x27;s somewhere I go');
   });
 });
