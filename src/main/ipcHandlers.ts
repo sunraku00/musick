@@ -132,6 +132,14 @@ export function registerIpcHandlers(
     return { available: false, hasTimestamps: false, lines: [], text: '', source: null };
   });
 
+  handleIpc(IPC_CHANNELS.GET_RELATED_TRACKS, async (sourceId: string) => {
+    const active = sourceManager.getActiveSource();
+    if (active && 'getRelatedTracks' in active && typeof (active as any).getRelatedTracks === 'function') {
+      return (active as any).getRelatedTracks(sourceId);
+    }
+    return [];
+  });
+
   handleIpc(IPC_CHANNELS.RESOLVE_STREAM, async (sourceId: string, options?: { bypassCache?: boolean }) => {
     return sourceManager.getActiveSource().resolveStream(sourceId, options);
   });

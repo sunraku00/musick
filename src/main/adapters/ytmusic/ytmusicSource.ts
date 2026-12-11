@@ -100,6 +100,11 @@ export class YtMusicSource implements MusicSource {
     return this.bridge.getLyrics(cleanId, title, artist, durationSec);
   }
 
+  async getRelatedTracks(sourceId: string): Promise<Track[]> {
+    const cleanId = sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
+    return this.bridge.getRelatedTracks(cleanId);
+  }
+
   private static readonly MAX_STREAM_CACHE_ENTRIES = 50;
 
   private cleanVideoId(sourceId: string): string {

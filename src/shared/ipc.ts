@@ -6,6 +6,7 @@ export const IPC_CHANNELS = {
   GET_ARTIST: 'music:get-artist',
   GET_ALBUM: 'music:get-album',
   GET_LYRICS: 'music:get-lyrics',
+  GET_RELATED_TRACKS: 'music:get-related-tracks',
   RESOLVE_STREAM: 'music:resolve-stream',
   PREFETCH_STREAM: 'music:prefetch-stream',
   CLEAR_STREAM_CACHE: 'music:clear-stream-cache',
@@ -86,6 +87,7 @@ export interface MusicApi {
   getArtist(sourceId: string): Promise<Artist>;
   getAlbum(sourceId: string): Promise<Album>;
   getLyrics(sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult>;
+  getRelatedTracks?(sourceId: string): Promise<Track[]>;
   resolveStream(sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo>;
   prefetchStream?(sourceId: string): Promise<StreamInfo | null>;
   clearStreamCache?(): Promise<boolean>;

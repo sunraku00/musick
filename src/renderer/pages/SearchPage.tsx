@@ -3,6 +3,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import { BoundedSearchCache, SearchCoordinator } from '../utils/searchManager';
+import { buildSmartMixQueue } from '../utils/smartQueue';
 import { ID_STRINGS } from '../../shared/i18n/id';
 import { AddToPlaylistModal } from '../components/PlaylistModal';
 import { TrackActionMenu } from '../components/TrackActionMenu';
@@ -239,8 +240,9 @@ type TabType = 'all' | 'tracks' | 'artists' | 'albums';
 
 export const SearchPage: React.FC = () => {
   const { searchQuery, setSearchQuery, navigateToArtist, navigateToAlbum } = useNavigation();
-  const { setQueue, state: playerState, showToast, playNext, addToQueue } = usePlayer();
-  const { isLiked, toggleLike } = useLibrary();
+  const { setQueue, replaceUpcomingQueue, state: playerState, showToast, playNext, addToQueue } = usePlayer();
+  const { isLiked, toggleLike, likedTracks } = useLibrary();
+  const smartMixTokenRef = useRef(0);
 
   const [inputVal, setInputVal] = useState<string>(searchQuery);
 
@@ -367,12 +369,31 @@ export const SearchPage: React.FC = () => {
     }
   };
 
-  const handleTrackClick = (track: Track, index: number) => {
-    if (results && results.tracks.length > 0) {
-      setQueue(results.tracks, index, { deduplicate: true });
-    } else {
-      setQueue([track], 0, { deduplicate: true });
-    }
+  const handleTrackClick = (track: Track, _index: number) => {
+    // 1. Putar lagu yang diklik seketika (0 ms delay) tanpa memasukkan seluruh hasil pencarian berjudul sama
+    setQueue([track], 0);
+
+    // 2. Di latar belakang, bangun antrean campuran acak (sering didengar + favorit + Radio YT Music)
+    const token = ++smartMixTokenRef.current;
+    const sourceId = track.sourceId || track.id;
+
+    Promise.all([
+      window.musicApi?.dbGetHistory ? window.musicApi.dbGetHistory(40).catch(() => []) : Promise.resolve([]),
+      window.musicApi?.getRelatedTracks ? window.musicApi.getRelatedTracks(sourceId).catch(() => []) : Promise.resolve([]),
+    ])
+      .then(([historyTracks, relatedTracks]) => {
+        if (smartMixTokenRef.current !== token) return;
+        const upcoming = buildSmartMixQueue({
+          clickedTrack: track,
+          historyTracks,
+          likedTracks,
+          relatedTracks,
+        });
+        if (upcoming.length > 0) {
+          replaceUpcomingQueue(track.id, upcoming);
+        }
+      })
+      .catch(() => {});
   };
 
   const tabButtonStyle = (isActive: boolean): React.CSSProperties => ({

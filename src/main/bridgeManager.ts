@@ -483,6 +483,11 @@ export class BridgeManager {
     return this.call<LyricsResult>('lyrics', { sourceId, title, artist, durationSec }, 18000);
   }
 
+  async getRelatedTracks(sourceId: string): Promise<Track[]> {
+    const res = await this.call<{ tracks?: Track[] }>('related_tracks', { sourceId }, 10000);
+    return Array.isArray(res?.tracks) ? res.tracks : [];
+  }
+
   async isFullscreenAppActive(): Promise<boolean> {
     if (!this.isRunning() || process.platform !== 'win32') return false;
     try {

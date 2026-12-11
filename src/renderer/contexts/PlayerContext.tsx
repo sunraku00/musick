@@ -18,6 +18,7 @@ interface PlayerContextValue {
   previous: () => void;
   next: () => void;
   setQueue: (tracks: readonly Track[], startIndex?: number, options?: { deduplicate?: boolean }) => void;
+  replaceUpcomingQueue: (expectedTrackId: string, upcomingTracks: readonly Track[]) => void;
   playTrack: (track: Track, queueContext?: readonly Track[]) => void;
   retryPlay: () => void;
   showToast: (msg: string) => void;
@@ -652,6 +653,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         console.log(`[PlaybackTrace] Action=CLICKED, videoId=${target.sourceId || target.id}, title=${target.title}`);
       }
       machine.setQueue(tracks, startIndex, 'user_click', options);
+    },
+    replaceUpcomingQueue: (expectedTrackId: string, upcomingTracks: readonly Track[]) => {
+      machine.replaceUpcomingQueue(expectedTrackId, upcomingTracks);
     },
     playTrack: (track: Track, queueContext?: readonly Track[]) => {
       hasUserInteractedRef.current = true;

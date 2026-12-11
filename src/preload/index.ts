@@ -45,6 +45,9 @@ const api: MusicApi = {
   getLyrics: (sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult> => {
     return invokeIpc<LyricsResult>(IPC_CHANNELS.GET_LYRICS, sourceId, title, artist, durationSec);
   },
+  getRelatedTracks: (sourceId: string): Promise<Track[]> => {
+    return invokeIpc<Track[]>(IPC_CHANNELS.GET_RELATED_TRACKS, sourceId);
+  },
   resolveStream: (sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo> => {
     return invokeIpc<StreamInfo>(IPC_CHANNELS.RESOLVE_STREAM, sourceId, options);
   },

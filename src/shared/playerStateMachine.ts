@@ -522,6 +522,24 @@ export class PlayerStateMachine {
     }
   }
 
+  /**
+   * Perbarui daftar lagu berikutnya di latar belakang tanpa mengganggu lagu yang sedang berputar.
+   * Hanya berlaku jika lagu yang sedang aktif masih cocok dengan expectedTrackId.
+   */
+  replaceUpcomingQueue(expectedTrackId: string, upcomingTracks: readonly Track[]): void {
+    const current =
+      this.currentIndex >= 0 && this.currentIndex < this.queue.length
+        ? this.queue[this.currentIndex]
+        : null;
+    if (!current || current.id !== expectedTrackId) return;
+
+    const validUpcoming = upcomingTracks.filter(isValidTrackForPlayback);
+    this.queue = [current, ...validUpcoming];
+    this.originalQueue = [current, ...validUpcoming];
+    this.currentIndex = 0;
+    this.notifyStateChange();
+  }
+
   setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
     if (this.volume > 0 && this.isMuted) {

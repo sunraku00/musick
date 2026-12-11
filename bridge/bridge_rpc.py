@@ -854,6 +854,63 @@ def handle_lyrics(params):
     return {'available': False, 'hasTimestamps': False, 'lines': [], 'text': '', 'source': None}
 
 
+def handle_related_tracks(params):
+    source_id = str(params.get('sourceId') or '').strip()
+    if ':' in source_id:
+        source_id = source_id.split(':', 1)[1]
+    if not re.match(r'^[a-zA-Z0-9_-]{11}$', source_id):
+        return {'tracks': []}
+
+    client, _ = get_yt()
+    throttle_request()
+    watch = client.get_watch_playlist(videoId=source_id, radio=True, limit=25) or {}
+    raw_tracks = watch.get('tracks') or []
+
+    tracks = []
+    seen = {source_id}
+    for item in raw_tracks:
+        vid = item.get('videoId')
+        if not vid or vid in seen:
+            continue
+        seen.add(vid)
+
+        artists = []
+        for a in (item.get('artists') or []):
+            name = (a.get('name') or '').strip()
+            if name:
+                artists.append({
+                    'id': f"ytmusic:{a.get('id', '')}" if a.get('id') else f"ytmusic:{name}",
+                    'name': name,
+                })
+        if not artists:
+            artists = [{'id': '', 'name': 'Artis Tidak Diketahui'}]
+
+        thumbs = item.get('thumbnail') or item.get('thumbnails') or []
+        cover_url = thumbs[-1].get('url', '') if isinstance(thumbs, list) and thumbs else ''
+        album_obj = None
+        if isinstance(item.get('album'), dict) and item['album'].get('name'):
+            album_obj = {
+                'id': f"ytmusic:{item['album'].get('id', '')}",
+                'title': item['album'].get('name', ''),
+            }
+
+        tracks.append({
+            'id': f"ytmusic:{vid}",
+            'source': 'ytmusic',
+            'sourceId': vid,
+            'title': (item.get('title') or 'Unknown Title').strip(),
+            'artists': artists,
+            'album': album_obj,
+            'durationSec': parse_duration_to_sec(item.get('length') or item.get('duration_seconds', 0)),
+            'coverUrl': cover_url,
+            'isAvailable': True,
+        })
+        if len(tracks) >= 20:
+            break
+
+    return {'tracks': tracks}
+
+
 def handle_is_fullscreen():
     """Deteksi aplikasi fullscreen/game Windows via SHQueryUserNotificationState & GetWindowRect (<0.2 ms)."""
     try:
@@ -919,6 +976,8 @@ def process_rpc_request(req):
             res = handle_album(params)
         elif method == 'lyrics':
             res = handle_lyrics(params)
+        elif method == 'related_tracks':
+            res = handle_related_tracks(params)
         elif method == 'is_fullscreen':
             res = handle_is_fullscreen()
         elif method == 'resolve' or method == 'prefetch':
