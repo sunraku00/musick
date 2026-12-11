@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as readline from 'readline';
 import { fileURLToPath } from 'url';
 import { MusicSourceError } from '../shared/errors';
-import type { Album, Artist, LyricsResult, SearchResult, StreamInfo, Track } from '../shared/types';
+import type { Album, Artist, LyricsCandidate, LyricsResult, SearchResult, StreamInfo, Track } from '../shared/types';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -481,6 +481,11 @@ export class BridgeManager {
 
   async getLyrics(sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult> {
     return this.call<LyricsResult>('lyrics', { sourceId, title, artist, durationSec }, 18000);
+  }
+
+  async searchLyricsCandidates(query: string): Promise<LyricsCandidate[]> {
+    const res = await this.call<{ candidates?: LyricsCandidate[] }>('search_lyrics', { query }, 10000);
+    return Array.isArray(res?.candidates) ? res.candidates : [];
   }
 
   async getRelatedTracks(sourceId: string): Promise<Track[]> {

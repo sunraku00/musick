@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { MusicSourceError, type MusicSourceErrorPayload } from '../shared/errors';
 import { IPC_CHANNELS, type AppInfo, type ClearHistoryResult, type LibraryChangeEvent, type MusicApi, type PowerBlockerStatus, type SavedPlayback } from '../shared/ipc';
-import type { Album, Artist, FloatingLyricsPayload, LyricsResult, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from '../shared/types';
+import type { Album, Artist, FloatingLyricsPayload, LyricsCandidate, LyricsResult, Playlist, PlaylistDetails, SavedTrackLyrics, SearchResult, SourceMeta, StreamInfo, Track } from '../shared/types';
 
 interface IpcResult<T> {
   success: boolean;
@@ -45,8 +45,23 @@ const api: MusicApi = {
   getLyrics: (sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult> => {
     return invokeIpc<LyricsResult>(IPC_CHANNELS.GET_LYRICS, sourceId, title, artist, durationSec);
   },
+  searchLyricsCandidates: (query: string): Promise<LyricsCandidate[]> => {
+    return invokeIpc<LyricsCandidate[]>(IPC_CHANNELS.SEARCH_LYRICS, query);
+  },
   getRelatedTracks: (sourceId: string): Promise<Track[]> => {
     return invokeIpc<Track[]>(IPC_CHANNELS.GET_RELATED_TRACKS, sourceId);
+  },
+  dbGetCustomLyrics: (sourceId: string): Promise<SavedTrackLyrics | null> => {
+    return invokeIpc<SavedTrackLyrics | null>(IPC_CHANNELS.DB_GET_CUSTOM_LYRICS, sourceId);
+  },
+  dbSaveCustomLyrics: (sourceId: string, lyrics: LyricsResult, offsetMs?: number): Promise<void> => {
+    return invokeIpc<void>(IPC_CHANNELS.DB_SAVE_CUSTOM_LYRICS, sourceId, lyrics, offsetMs);
+  },
+  dbSaveLyricsOffset: (sourceId: string, offsetMs: number): Promise<void> => {
+    return invokeIpc<void>(IPC_CHANNELS.DB_SAVE_LYRICS_OFFSET, sourceId, offsetMs);
+  },
+  dbDeleteCustomLyrics: (sourceId: string): Promise<void> => {
+    return invokeIpc<void>(IPC_CHANNELS.DB_DELETE_CUSTOM_LYRICS, sourceId);
   },
   resolveStream: (sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo> => {
     return invokeIpc<StreamInfo>(IPC_CHANNELS.RESOLVE_STREAM, sourceId, options);

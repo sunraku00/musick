@@ -106,6 +106,25 @@ export interface LyricsResult {
   readonly source: string | null;
 }
 
+export interface LyricsCandidate {
+  readonly id?: number;
+  readonly trackName: string;
+  readonly artistName: string;
+  readonly albumName?: string;
+  readonly durationSec: number;
+  readonly hasTimestamps: boolean;
+  readonly lines: readonly LyricsLine[];
+  readonly text: string;
+  readonly source: string;
+}
+
+export interface SavedTrackLyrics {
+  readonly sourceId: string;
+  readonly hasCustom: boolean;
+  readonly lyrics: LyricsResult | null;
+  readonly offsetMs: number;
+}
+
 export interface FloatingLyricsPayload {
   readonly visible: boolean;
   readonly title: string;

@@ -621,6 +621,39 @@ def parse_lrc_lines(lrc_text):
     return lines
 
 
+def _norm_tokens(s):
+    clean = re.sub(r'[^a-z0-9\s]', ' ', str(s or '').lower())
+    return {t for t in clean.split() if len(t) >= 2}
+
+
+def _is_lyrics_metadata_match(cand_title, cand_artist, target_title, target_artist, cand_dur=0, target_dur=0):
+    t_tokens = _norm_tokens(target_title)
+    ct_tokens = _norm_tokens(cand_title)
+    if not t_tokens or not ct_tokens:
+        return False
+    # Minimal separuh token judul target harus muncul di kandidat (atau salah satu substring)
+    overlap = len(t_tokens & ct_tokens)
+    t_norm = ''.join(sorted(t_tokens))
+    ct_norm = ''.join(sorted(ct_tokens))
+    title_ok = overlap >= max(1, (len(t_tokens) + 1) // 2) or (t_norm and (t_norm in ct_norm or ct_norm in t_norm))
+    if not title_ok:
+        return False
+
+    ta = str(target_artist or '').strip()
+    if ta and ta.lower() not in ('artis tidak diketahui', 'unknown artist'):
+        a_tokens = _norm_tokens(ta)
+        ca_tokens = _norm_tokens(cand_artist)
+        artist_ok = bool(a_tokens & ca_tokens) if (a_tokens and ca_tokens) else False
+        if not artist_ok:
+            return False
+
+    if target_dur and target_dur > 0 and cand_dur and cand_dur > 0:
+        if abs(float(cand_dur) - float(target_dur)) > 35:
+            return False
+
+    return True
+
+
 def _fetch_lrclib_lyrics(title, artist, duration_sec=0):
     if not title:
         return None
@@ -639,12 +672,21 @@ def _fetch_lrclib_lyrics(title, artist, duration_sec=0):
     candidates = []
     for url in urls:
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'Musick/0.2.21'})
+            req = urllib.request.Request(url, headers={'User-Agent': 'Musick/0.2.32'})
             with urllib.request.urlopen(req, timeout=4.5) as resp:
                 payload = json.loads(resp.read().decode('utf-8'))
             items = payload if isinstance(payload, list) else ([payload] if isinstance(payload, dict) else [])
             for it in items:
-                if isinstance(it, dict) and (it.get('syncedLyrics') or it.get('plainLyrics')):
+                if not (isinstance(it, dict) and (it.get('syncedLyrics') or it.get('plainLyrics'))):
+                    continue
+                if _is_lyrics_metadata_match(
+                    it.get('trackName') or it.get('name') or '',
+                    it.get('artistName') or '',
+                    clean_t,
+                    clean_a,
+                    it.get('duration') or 0,
+                    duration_sec,
+                ):
                     candidates.append(it)
             if candidates and any(c.get('syncedLyrics') for c in candidates):
                 break
@@ -814,9 +856,13 @@ def handle_lyrics(params):
             q = f"{clean_t} {clean_a}".strip()
             throttle_request()
             songs = client.search(q, filter='songs') or []
-            for cand in songs[:2]:
+            for cand in songs[:3]:
                 cand_id = cand.get('videoId')
                 if not cand_id or cand_id == source_id:
+                    continue
+                cand_title = _clean_title_for_lyrics(cand.get('title') or '')
+                cand_artist = ', '.join(a.get('name', '') for a in (cand.get('artists') or []) if a.get('name'))
+                if not _is_lyrics_metadata_match(cand_title, cand_artist, clean_t, clean_a):
                     continue
                 throttle_request()
                 watch = client.get_watch_playlist(videoId=cand_id) or {}
@@ -852,6 +898,44 @@ def handle_lyrics(params):
         return static_fallback
 
     return {'available': False, 'hasTimestamps': False, 'lines': [], 'text': '', 'source': None}
+
+
+def handle_search_lyrics(params):
+    query = str(params.get('query') or '').strip()
+    if not query:
+        return {'candidates': []}
+    url = 'https://lrclib.net/api/search?' + urllib.parse.urlencode({'q': query})
+    req = urllib.request.Request(url, headers={'User-Agent': 'Musick/0.2.32'})
+    with urllib.request.urlopen(req, timeout=6.0) as resp:
+        payload = json.loads(resp.read().decode('utf-8'))
+    items = payload if isinstance(payload, list) else []
+    results = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        synced = it.get('syncedLyrics')
+        plain = it.get('plainLyrics')
+        if not synced and not plain:
+            continue
+        lines = parse_lrc_lines(synced) if synced else []
+        has_ts = bool(lines)
+        text = '\n'.join(l['text'] for l in lines if l['text']) if has_ts else str(plain or '').strip()
+        if not text:
+            continue
+        results.append({
+            'id': it.get('id'),
+            'trackName': str(it.get('trackName') or it.get('name') or ''),
+            'artistName': str(it.get('artistName') or ''),
+            'albumName': str(it.get('albumName') or ''),
+            'durationSec': int(round(float(it.get('duration') or 0))),
+            'hasTimestamps': has_ts,
+            'lines': lines,
+            'text': text,
+            'source': 'LRCLIB',
+        })
+        if len(results) >= 12:
+            break
+    return {'candidates': results}
 
 
 def handle_related_tracks(params):
@@ -976,6 +1060,8 @@ def process_rpc_request(req):
             res = handle_album(params)
         elif method == 'lyrics':
             res = handle_lyrics(params)
+        elif method == 'search_lyrics':
+            res = handle_search_lyrics(params)
         elif method == 'related_tracks':
             res = handle_related_tracks(params)
         elif method == 'is_fullscreen':

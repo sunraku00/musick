@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import { MusicSourceError, type MusicSourceErrorPayload } from '../shared/errors';
 import { IPC_CHANNELS, type AppInfo, type LibraryChangeEvent, type SavedPlayback } from '../shared/ipc';
 import type { MusicSource } from '../shared/source';
-import type { SourceMeta, Track } from '../shared/types';
+import type { LyricsResult, SourceMeta, Track } from '../shared/types';
 import { MockSource } from './adapters/mock/mockSource';
 import { YtMusicSource } from './adapters/ytmusic/ytmusicSource';
 import { DatabaseService } from './db/database';
@@ -130,6 +130,30 @@ export function registerIpcHandlers(
       return (active as any).getLyrics(sourceId, title, artist, durationSec);
     }
     return { available: false, hasTimestamps: false, lines: [], text: '', source: null };
+  });
+
+  handleIpc(IPC_CHANNELS.SEARCH_LYRICS, async (query: string) => {
+    const active = sourceManager.getActiveSource();
+    if (active && 'searchLyricsCandidates' in active && typeof (active as any).searchLyricsCandidates === 'function') {
+      return (active as any).searchLyricsCandidates(query);
+    }
+    return [];
+  });
+
+  handleIpc(IPC_CHANNELS.DB_GET_CUSTOM_LYRICS, async (sourceId: string) => {
+    return dbService?.getTrackLyrics(sourceId) ?? null;
+  });
+
+  handleIpc(IPC_CHANNELS.DB_SAVE_CUSTOM_LYRICS, async (sourceId: string, lyrics: LyricsResult, offsetMs?: number) => {
+    dbService?.saveCustomLyrics(sourceId, lyrics, offsetMs);
+  });
+
+  handleIpc(IPC_CHANNELS.DB_SAVE_LYRICS_OFFSET, async (sourceId: string, offsetMs: number) => {
+    dbService?.saveLyricsOffset(sourceId, offsetMs);
+  });
+
+  handleIpc(IPC_CHANNELS.DB_DELETE_CUSTOM_LYRICS, async (sourceId: string) => {
+    dbService?.deleteCustomLyrics(sourceId);
   });
 
   handleIpc(IPC_CHANNELS.GET_RELATED_TRACKS, async (sourceId: string) => {

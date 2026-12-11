@@ -65,7 +65,7 @@ const AppContent: React.FC = () => {
     const artistName = track.artists?.map((a) => a.name).join(', ') || 'Artis';
     const durSec = Math.round(state.durationSec || track.durationSec || 0);
 
-    const startSyncLoop = (lyricsRes: LyricsResult) => {
+    const startSyncLoop = (lyricsRes: LyricsResult, savedOffsetMs = 0) => {
       if (cancelled) return;
       if (!lyricsRes.available || !lyricsRes.hasTimestamps || lyricsRes.lines.length === 0) {
         // Fallback: tampilkan baris pertama lirik statis atau info lagu jika tidak bertimestamp
@@ -93,7 +93,7 @@ const AppContent: React.FC = () => {
           audioEl && Number.isFinite(audioEl.currentTime)
             ? audioEl.currentTime * 1000
             : state.positionSec * 1000;
-        const effectiveMs = posMs + DEFAULT_VOCAL_LEAD_MS;
+        const effectiveMs = posMs + DEFAULT_VOCAL_LEAD_MS + savedOffsetMs;
         const idx = findActiveLyricIndex(lyricsRes.lines, effectiveMs);
         const lineObj = idx >= 0 ? lyricsRes.lines[idx] : lyricsRes.lines[0];
         const nextObj = idx >= 0 && idx + 1 < lyricsRes.lines.length ? lyricsRes.lines[idx + 1] : null;
@@ -121,26 +121,47 @@ const AppContent: React.FC = () => {
       intervalId = window.setInterval(pushTick, 80);
     };
 
-    const cached = lyricsCacheRef.current.get(track.id);
-    if (cached) {
-      startSyncLoop(cached);
-    } else if (window.musicApi?.getLyrics) {
-      window.musicApi
-        .getLyrics(sourceId, track.title, artistName, durSec)
-        .then((res) => {
-          if (!cancelled && res) {
-            if (lyricsCacheRef.current.size >= 30) {
-              const firstKey = lyricsCacheRef.current.keys().next().value;
-              if (firstKey) lyricsCacheRef.current.delete(firstKey);
-            }
-            lyricsCacheRef.current.set(track.id, res);
-            startSyncLoop(res);
+    const loadOverlayLyrics = async () => {
+      let savedOffsetMs = 0;
+      try {
+        if (window.musicApi?.dbGetCustomLyrics) {
+          const saved = await window.musicApi.dbGetCustomLyrics(sourceId).catch(() => null);
+          if (cancelled) return;
+          if (saved && typeof saved.offsetMs === 'number') {
+            savedOffsetMs = saved.offsetMs;
           }
-        })
-        .catch(() => {
-          if (!cancelled) hideOverlay();
-        });
-    }
+          if (saved?.hasCustom && saved.lyrics?.available) {
+            startSyncLoop(saved.lyrics, savedOffsetMs);
+            return;
+          }
+        }
+      } catch {
+        // lanjutkan ke cache / fetch online
+      }
+
+      const cached = lyricsCacheRef.current.get(track.id);
+      if (cached) {
+        startSyncLoop(cached, savedOffsetMs);
+      } else if (window.musicApi?.getLyrics) {
+        window.musicApi
+          .getLyrics(sourceId, track.title, artistName, durSec)
+          .then((res) => {
+            if (!cancelled && res) {
+              if (lyricsCacheRef.current.size >= 30) {
+                const firstKey = lyricsCacheRef.current.keys().next().value;
+                if (firstKey) lyricsCacheRef.current.delete(firstKey);
+              }
+              lyricsCacheRef.current.set(track.id, res);
+              startSyncLoop(res, savedOffsetMs);
+            }
+          })
+          .catch(() => {
+            if (!cancelled) hideOverlay();
+          });
+      }
+    };
+
+    void loadOverlayLyrics();
 
     return () => {
       cancelled = true;
