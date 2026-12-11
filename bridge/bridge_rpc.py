@@ -5,6 +5,7 @@ Tidak membuka port, socket jaringan lokal, atau listener HTTP sama sekali.
 Mati seketika saat stdin ditutup oleh proses induk (EOF).
 """
 
+import ctypes
 import json
 import re
 import sys
@@ -853,6 +854,47 @@ def handle_lyrics(params):
     return {'available': False, 'hasTimestamps': False, 'lines': [], 'text': '', 'source': None}
 
 
+def handle_is_fullscreen():
+    """Deteksi aplikasi fullscreen/game Windows via SHQueryUserNotificationState & GetWindowRect (<0.2 ms)."""
+    try:
+        state = ctypes.c_int(0)
+        res = ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
+        # 2 = QUNS_BUSY, 3 = QUNS_RUNNING_D3D_FULL_SCREEN, 4 = QUNS_PRESENTATION_MODE
+        if res == 0 and state.value in (2, 3, 4):
+            return {'isFullscreen': True, 'reason': f'quns:{state.value}'}
+
+        hwnd = ctypes.windll.user32.GetForegroundWindow()
+        if hwnd:
+            class RECT(ctypes.Structure):
+                _fields_ = [('left', ctypes.c_long), ('top', ctypes.c_long), ('right', ctypes.c_long), ('bottom', ctypes.c_long)]
+
+            class MONITORINFO(ctypes.Structure):
+                _fields_ = [('cbSize', ctypes.c_ulong), ('rcMonitor', RECT), ('rcWork', RECT), ('dwFlags', ctypes.c_ulong)]
+
+            w_rect = RECT()
+            if ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(w_rect)):
+                mon = ctypes.windll.user32.MonitorFromWindow(hwnd, 2)
+                mi = MONITORINFO()
+                mi.cbSize = ctypes.sizeof(MONITORINFO)
+                if mon and ctypes.windll.user32.GetMonitorInfoW(mon, ctypes.byref(mi)):
+                    m = mi.rcMonitor
+                    # Abaikan Desktop Windows (Progman / WorkerW) yang memang berukuran penuh
+                    cls_buf = ctypes.create_unicode_buffer(64)
+                    ctypes.windll.user32.GetClassNameW(hwnd, cls_buf, 64)
+                    if cls_buf.value not in ('Progman', 'WorkerW', 'Shell_TrayWnd'):
+                        covers_screen = (
+                            w_rect.left <= m.left
+                            and w_rect.top <= m.top
+                            and w_rect.right >= m.right
+                            and w_rect.bottom >= m.bottom
+                        )
+                        if covers_screen:
+                            return {'isFullscreen': True, 'reason': f'rect:{cls_buf.value}'}
+    except Exception:
+        pass
+    return {'isFullscreen': False, 'reason': 'none'}
+
+
 def write_response(data):
     with _stdout_lock:
         sys.stdout.write(json.dumps(data) + '\n')
@@ -877,6 +919,8 @@ def process_rpc_request(req):
             res = handle_album(params)
         elif method == 'lyrics':
             res = handle_lyrics(params)
+        elif method == 'is_fullscreen':
+            res = handle_is_fullscreen()
         elif method == 'resolve' or method == 'prefetch':
             res = handle_resolve(params)
         else:

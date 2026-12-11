@@ -39,6 +39,8 @@ protocol.registerSchemesAsPrivileged([
 let mainWindow: BrowserWindow | null = null;
 let overlayWindow: BrowserWindow | null = null;
 let lastOverlayPayload: FloatingLyricsPayload | null = null;
+let isFullscreenBlocked = false;
+let fullscreenPollTimer: NodeJS.Timeout | null = null;
 let dbService: DatabaseService | null = null;
 let activeBlockerId: number | null = null;
 let lastIsPlaying = false;
@@ -121,10 +123,12 @@ function createWindow(): void {
   }
 
   mainWindow.on('minimize', () => {
+    startFullscreenMonitor();
     mainWindow?.webContents.send(IPC_CHANNELS.WINDOW_MINIMIZED_CHANGED, true);
   });
 
   const handleUnminimize = () => {
+    stopFullscreenMonitor();
     if (overlayWindow && !overlayWindow.isDestroyed()) {
       overlayWindow.hide();
     }
@@ -135,12 +139,36 @@ function createWindow(): void {
   mainWindow.on('show', handleUnminimize);
 
   mainWindow.on('closed', () => {
+    stopFullscreenMonitor();
     if (overlayWindow && !overlayWindow.isDestroyed()) {
       overlayWindow.destroy();
     }
     overlayWindow = null;
     mainWindow = null;
   });
+}
+
+function startFullscreenMonitor(): void {
+  if (fullscreenPollTimer) return;
+  const check = async () => {
+    const blocked = await bridgeManager.isFullscreenAppActive();
+    isFullscreenBlocked = blocked;
+    if (blocked && overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+      overlayWindow.hide();
+    }
+  };
+  void check();
+  fullscreenPollTimer = setInterval(() => {
+    void check();
+  }, 1500);
+}
+
+function stopFullscreenMonitor(): void {
+  if (fullscreenPollTimer) {
+    clearInterval(fullscreenPollTimer);
+    fullscreenPollTimer = null;
+  }
+  isFullscreenBlocked = false;
 }
 
 function getOverlayBounds() {
@@ -205,7 +233,7 @@ function ensureOverlayWindow(): BrowserWindow {
 
 ipcMain.on(IPC_CHANNELS.OVERLAY_LYRICS_UPDATE, (_event, payload: FloatingLyricsPayload) => {
   lastOverlayPayload = payload;
-  if (!payload?.visible || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isMinimized()) {
+  if (!payload?.visible || isFullscreenBlocked || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isMinimized()) {
     if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
       overlayWindow.hide();
     }

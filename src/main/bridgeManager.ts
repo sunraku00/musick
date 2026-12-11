@@ -483,6 +483,16 @@ export class BridgeManager {
     return this.call<LyricsResult>('lyrics', { sourceId, title, artist, durationSec }, 18000);
   }
 
+  async isFullscreenAppActive(): Promise<boolean> {
+    if (!this.isRunning() || process.platform !== 'win32') return false;
+    try {
+      const res = await this.call<{ isFullscreen: boolean }>('is_fullscreen', {}, 2000);
+      return Boolean(res?.isFullscreen);
+    } catch {
+      return false;
+    }
+  }
+
   async resolveStream(sourceId: string): Promise<StreamInfo> {
     return this.call<StreamInfo>('resolve', { sourceId }, 15000);
   }
