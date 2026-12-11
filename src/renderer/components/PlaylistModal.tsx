@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { Playlist, Track } from '../../shared/types';
 import { useLibrary } from '../contexts/LibraryContext';
 import { PlusIcon } from './Icons';
+import { useModalEscapeAndFocus } from '../utils/modalA11y';
 
 interface CreatePlaylistModalProps {
   isOpen: boolean;
@@ -15,18 +16,13 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({ isOpen
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  useModalEscapeAndFocus({
+    isOpen,
+    onCancel: onClose,
+    initialFocusRef: nameInputRef,
+  });
 
   if (!isOpen) return null;
 
@@ -108,6 +104,7 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({ isOpen
             </label>
             <input
               id="input-playlist-name"
+              ref={nameInputRef}
               type="text"
               maxLength={100}
               value={name}
@@ -172,18 +169,19 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
   const [isCreating, setIsCreating] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [duplicateTarget, setDuplicateTarget] = useState<Playlist | null>(null);
+  const createBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const handleCancelAll = () => {
+    setDuplicateTarget(null);
+    setIsCreating(false);
+    onClose();
+  };
+
+  useModalEscapeAndFocus({
+    isOpen: Boolean(isOpen && track),
+    onCancel: handleCancelAll,
+    initialFocusRef: createBtnRef,
+  });
 
   if (!isOpen || !track) return null;
 
@@ -348,6 +346,7 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
 
             <button
               id="btn-modal-create-playlist"
+              ref={createBtnRef}
               type="button"
               onClick={() => setIsCreating(true)}
               style={{

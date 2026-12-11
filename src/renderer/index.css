@@ -24,7 +24,7 @@
   --focus-ring: #c8ff00;
   --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.62);
   --shadow-panel: -8px 0 28px rgba(0, 0, 0, 0.55);
-  --slider-track: #3d3d37;
+  --slider-track: #6e6e65;
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
   --radius-sm: 6px;
@@ -57,7 +57,7 @@
   --focus-ring: #3d5500;
   --shadow-modal: 0 16px 36px rgba(22, 22, 20, 0.18);
   --shadow-panel: -6px 0 24px rgba(22, 22, 20, 0.14);
-  --slider-track: #cdc9bc;
+  --slider-track: #8c887c;
 }
 
 * {
@@ -82,6 +82,12 @@ body,
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }
 
 /* Custom subtle scrollbars */
@@ -402,5 +408,22 @@ body,
   .musick-sidebar {
     width: 176px;
     padding: 12px 8px;
+  }
+}
+
+@media (max-height: 560px) {
+  .musick-sidebar {
+    padding: 10px 8px;
+    overflow-y: auto;
+  }
+
+  .musick-nav-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  .musick-player-bar {
+    height: 76px;
   }
 }

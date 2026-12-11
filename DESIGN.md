@@ -27,6 +27,7 @@ Maksimal 2 warna inti netral + 1 aksen utama (limau) + warna semantik khusus sta
 | `--accent-ink` | `#111110` | Teks/ikon di atas `--accent` | **15.98:1** di `#C8FF00` (PASS AA) |
 | `--liked` | `#FF5C9E` | Khusus status lagu disukai (hati) | **6.04:1** di `#1A1A18` (PASS AA) |
 | `--danger` | `#FF6B7D` | Khusus pesan galat & hapus | **6.35:1** di `#1A1A18` (PASS AA) |
+| `--slider-track` | `#6E6E65` | Jalur slider progres & volume | **3.39:1** di `#1A1A18` (PASS WCAG 1.4.11 >= 3:1) |
 
 ### Mode Terang (`data-theme="light"`)
 | Token | Hex | Peran | Rasio Kontras Terukur |
@@ -43,6 +44,7 @@ Maksimal 2 warna inti netral + 1 aksen utama (limau) + warna semantik khusus sta
 | `--accent-text` | `#3D5500` | Teks/ikon aksen di permukaan terang | **8.41:1** di `#FFFFFF`, **7.70:1** di `#F6F5F0` (PASS AA) |
 | `--liked` | `#C2185B` | Khusus status lagu disukai (hati) | **5.87:1** di `#FFFFFF` (PASS AA) |
 | `--danger` | `#B81D38` | Khusus pesan galat & hapus | **6.42:1** di `#FFFFFF` (PASS AA) |
+| `--slider-track` | `#8C887C` | Jalur slider progres & volume | **3.54:1** di `#FFFFFF` (PASS WCAG 1.4.11 >= 3:1) |
 
 ## 3. Typography & Radius (R-06, R-11)
 - **Font:** `"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif` (zero network font fetch, sesuai prinsip privasi lokal & ringan).

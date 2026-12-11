@@ -2,6 +2,10 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 
 export type ThemeMode = 'dark' | 'light';
 
+export function normalizeTheme(raw: unknown): ThemeMode {
+  return raw === 'light' ? 'light' : 'dark';
+}
+
 interface ThemeContextValue {
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
@@ -22,17 +26,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     window.musicApi
       .dbGetSetting('theme')
       .then((saved) => {
-        if (saved === 'light' || saved === 'dark') {
-          setThemeState(saved);
-        }
+        const normalized = normalizeTheme(saved);
+        setThemeState(normalized);
+        document.documentElement.setAttribute('data-theme', normalized);
       })
       .catch(() => {});
   }, []);
 
   const setTheme = useCallback((mode: ThemeMode) => {
-    setThemeState(mode);
-    document.documentElement.setAttribute('data-theme', mode);
-    window.musicApi?.dbSetSetting('theme', mode).catch(() => {});
+    const safeMode = normalizeTheme(mode);
+    setThemeState(safeMode);
+    document.documentElement.setAttribute('data-theme', safeMode);
+    window.musicApi?.dbSetSetting('theme', safeMode).catch(() => {});
   }, []);
 
   const toggleTheme = useCallback(() => {

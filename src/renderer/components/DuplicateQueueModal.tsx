@@ -1,20 +1,16 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { usePlayer } from '../contexts/PlayerContext';
+import { useModalEscapeAndFocus } from '../utils/modalA11y';
 
 export const DuplicateQueueModal: React.FC = () => {
   const { pendingDuplicateQueue, confirmDuplicateQueue, cancelDuplicateQueue } = usePlayer();
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    if (!pendingDuplicateQueue) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        cancelDuplicateQueue();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingDuplicateQueue, cancelDuplicateQueue]);
+  useModalEscapeAndFocus({
+    isOpen: Boolean(pendingDuplicateQueue),
+    onCancel: cancelDuplicateQueue,
+    initialFocusRef: cancelBtnRef,
+  });
 
   if (!pendingDuplicateQueue) return null;
   const { track } = pendingDuplicateQueue;
@@ -59,6 +55,7 @@ export const DuplicateQueueModal: React.FC = () => {
         <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
           <button
             id="btn-cancel-duplicate-queue"
+            ref={cancelBtnRef}
             type="button"
             onClick={cancelDuplicateQueue}
             className="musick-btn-secondary"

@@ -199,7 +199,7 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
                   type="button"
                   className="btn-track-like musick-icon-btn"
                   title={liked ? 'Hapus dari Lagu Disukai' : 'Suka lagu ini'}
-                  aria-label={liked ? 'Hapus dari Lagu Disukai' : 'Suka lagu ini'}
+                  aria-label={liked ? `Hapus ${track.title} dari Lagu Disukai` : `Suka ${track.title}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleLike(track);

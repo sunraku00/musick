@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
+import { useModalEscapeAndFocus } from '../utils/modalA11y';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -26,28 +27,13 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onCancel,
 }) => {
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const timer = setTimeout(() => {
-      confirmBtnRef.current?.focus();
-    }, 50);
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onCancel();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onCancel]);
+  useModalEscapeAndFocus({
+    isOpen,
+    onCancel,
+    initialFocusRef: isDestructive ? cancelBtnRef : confirmBtnRef,
+  });
 
   if (!isOpen) return null;
 
@@ -96,6 +82,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
           <button
             id={cancelButtonId}
+            ref={cancelBtnRef}
             type="button"
             onClick={onCancel}
             className="musick-btn-secondary"

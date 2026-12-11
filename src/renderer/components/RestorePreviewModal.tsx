@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useModalEscapeAndFocus } from '../utils/modalA11y';
 
 export interface RestoreSummary {
   playlistCount: number;
@@ -29,20 +30,19 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement | null>(null);
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useModalEscapeAndFocus({
+    isOpen: Boolean(isOpen && summary),
+    onCancel,
+    initialFocusRef: mode === 'replace' ? cancelBtnRef : confirmBtnRef,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
 
-    const timer = setTimeout(() => {
-      confirmBtnRef.current?.focus();
-    }, 50);
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onCancel();
-      } else if (e.key === 'Tab') {
+      if (e.key === 'Tab') {
         if (!modalRef.current) return;
         const focusable = modalRef.current.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -63,10 +63,9 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      clearTimeout(timer);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onCancel]);
+  }, [isOpen]);
 
   if (!isOpen || !summary) return null;
 
@@ -237,6 +236,7 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
           <button
             id="btn-cancel-restore"
+            ref={cancelBtnRef}
             type="button"
             onClick={onCancel}
             disabled={isSubmitting}
