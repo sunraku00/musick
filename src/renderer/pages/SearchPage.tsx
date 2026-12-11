@@ -323,6 +323,10 @@ export const SearchPage: React.FC = () => {
   const { isLiked, toggleLike } = useLibrary();
 
   const [inputVal, setInputVal] = useState<string>(searchQuery);
+
+  useEffect(() => {
+    setInputVal((prev) => (prev !== searchQuery ? searchQuery : prev));
+  }, [searchQuery]);
   const [results, setResults] = useState<SearchResult | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

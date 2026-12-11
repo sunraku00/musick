@@ -3,6 +3,7 @@ import { NavigationProvider, useNavigation } from './contexts/NavigationContext'
 import { PlayerProvider, usePlayer } from './contexts/PlayerContext';
 import { LibraryProvider } from './contexts/LibraryContext';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
+import { TopNav } from './components/TopNav';
 import { Sidebar } from './components/Sidebar';
 import { PlayerBar } from './components/PlayerBar';
 import { HomePage } from './pages/HomePage';
@@ -235,7 +236,10 @@ const AppContent: React.FC = () => {
         </div>
       )}
 
-      {/* Main Body (Sidebar + Content) */}
+      {/* Top Global Navigation Bar */}
+      <TopNav />
+
+      {/* Main Body (Library Sidebar + Content Panel) */}
       <div className="musick-body">
         <Sidebar />
 
