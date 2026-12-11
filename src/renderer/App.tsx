@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { PlayerProvider, usePlayer } from './contexts/PlayerContext';
 import { LibraryProvider } from './contexts/LibraryContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 import { Sidebar } from './components/Sidebar';
 import { PlayerBar } from './components/PlayerBar';
 import { HomePage } from './pages/HomePage';
@@ -82,36 +83,26 @@ const AppContent: React.FC = () => {
   }, [state, togglePlay, seek, setVolume, toggleMute]);
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100vh',
-        width: '100vw',
-        backgroundColor: '#121212',
-        color: '#ffffff',
-        overflow: 'hidden',
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-      }}
-    >
+    <div className="musick-shell">
       {/* Toast Notification */}
       {toastMessage && (
         <div
           id="toast-notification"
+          role="status"
+          aria-live="polite"
           style={{
             position: 'fixed',
-            top: '20px',
-            right: '20px',
-            backgroundColor: toastType === 'error' ? '#e2264d' : '#1db954',
-            color: toastType === 'error' ? '#ffffff' : '#000000',
+            top: '18px',
+            right: '18px',
+            backgroundColor: toastType === 'error' ? 'var(--danger-bg)' : 'var(--accent)',
+            color: toastType === 'error' ? 'var(--danger)' : 'var(--accent-ink)',
+            border: toastType === 'error' ? '1px solid var(--danger-border)' : '1px solid transparent',
             fontWeight: 600,
             fontSize: '13px',
-            padding: '10px 18px',
-            borderRadius: '6px',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.5)',
+            padding: '10px 16px',
+            borderRadius: 'var(--radius-sm)',
+            boxShadow: 'var(--shadow-modal)',
             zIndex: 1000,
-            animation: 'fadeIn 0.2s ease-out',
           }}
         >
           {toastMessage}
@@ -119,17 +110,10 @@ const AppContent: React.FC = () => {
       )}
 
       {/* Main Body (Sidebar + Content) */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div className="musick-body">
         <Sidebar />
 
-        <main
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            backgroundColor: '#121212',
-            paddingBottom: '24px',
-          }}
-        >
+        <main className="musick-main">
           {currentPage === 'home' && <HomePage />}
           {currentPage === 'search' && <SearchPage />}
           {currentPage === 'settings' && <SettingsPage />}
@@ -154,14 +138,16 @@ const AppContent: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <ToastProvider>
-      <NavigationProvider>
-        <LibraryProvider>
-          <PlayerProvider>
-            <AppContent />
-          </PlayerProvider>
-        </LibraryProvider>
-      </NavigationProvider>
-    </ToastProvider>
+    <ThemeProvider>
+      <ToastProvider>
+        <NavigationProvider>
+          <LibraryProvider>
+            <PlayerProvider>
+              <AppContent />
+            </PlayerProvider>
+          </LibraryProvider>
+        </NavigationProvider>
+      </ToastProvider>
+    </ThemeProvider>
   );
 };

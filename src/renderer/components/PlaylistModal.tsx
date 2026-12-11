@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Playlist, Track } from '../../shared/types';
 import { useLibrary } from '../contexts/LibraryContext';
+import { PlusIcon } from './Icons';
 
 interface CreatePlaylistModalProps {
   isOpen: boolean;
@@ -14,6 +15,18 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({ isOpen
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -42,13 +55,13 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({ isOpen
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-playlist-title"
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.75)',
+        inset: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.65)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -58,17 +71,17 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({ isOpen
     >
       <div
         style={{
-          backgroundColor: '#242424',
-          borderRadius: '8px',
+          backgroundColor: 'var(--bg-surface)',
+          borderRadius: 'var(--radius-lg)',
           padding: '24px',
           width: '420px',
           maxWidth: '90vw',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.6)',
-          border: '1px solid #333333',
+          boxShadow: 'var(--shadow-modal)',
+          border: '1px solid var(--border-subtle)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 style={{ margin: '0 0 16px 0', fontSize: '18px', fontWeight: 600, color: '#ffffff' }}>
+        <h3 id="create-playlist-title" style={{ margin: '0 0 16px 0', fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>
           Buat Playlist Baru
         </h3>
 
@@ -76,9 +89,10 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({ isOpen
           <div
             style={{
               padding: '8px 12px',
-              backgroundColor: '#4a1515',
-              color: '#ff8a8a',
-              borderRadius: '4px',
+              backgroundColor: 'var(--danger-bg)',
+              border: '1px solid var(--danger-border)',
+              color: 'var(--danger)',
+              borderRadius: 'var(--radius-sm)',
               fontSize: '12px',
               marginBottom: '14px',
             }}
@@ -89,7 +103,7 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({ isOpen
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '12px', color: '#b3b3b3', marginBottom: '6px' }}>
+            <label htmlFor="input-playlist-name" style={{ display: 'block', fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Nama Playlist (maks 100 karakter)
             </label>
             <input
@@ -100,25 +114,15 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({ isOpen
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Lagu Perjalanan Sore"
               autoFocus
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                backgroundColor: '#181818',
-                border: '1px solid #3a3a3a',
-                borderRadius: '6px',
-                color: '#ffffff',
-                fontSize: '14px',
-                outline: 'none',
-                boxSizing: 'border-box',
-              }}
+              className="musick-input"
             />
-            <div style={{ fontSize: '11px', color: '#666666', textAlign: 'right', marginTop: '4px' }}>
+            <div className="musick-tabular" style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'right', marginTop: '4px' }}>
               {name.length}/100
             </div>
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '12px', color: '#b3b3b3', marginBottom: '6px' }}>
+            <label htmlFor="input-playlist-desc" style={{ display: 'block', fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '6px' }}>
               Deskripsi (opsional, maks 300 karakter)
             </label>
             <textarea
@@ -128,54 +132,24 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({ isOpen
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Catatan ringkas tentang playlist ini..."
               rows={3}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                backgroundColor: '#181818',
-                border: '1px solid #3a3a3a',
-                borderRadius: '6px',
-                color: '#ffffff',
-                fontSize: '13px',
-                outline: 'none',
-                resize: 'none',
-                boxSizing: 'border-box',
-              }}
+              className="musick-input"
+              style={{ minHeight: 'auto', resize: 'none', fontSize: '13px' }}
             />
-            <div style={{ fontSize: '11px', color: '#666666', textAlign: 'right', marginTop: '4px' }}>
+            <div className="musick-tabular" style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'right', marginTop: '4px' }}>
               {description.length}/300
             </div>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                padding: '8px 16px',
-                backgroundColor: 'transparent',
-                border: '1px solid #444444',
-                color: '#cccccc',
-                borderRadius: '6px',
-                fontSize: '13px',
-                cursor: 'pointer',
-              }}
-            >
+            <button type="button" onClick={onClose} className="musick-btn-secondary">
               Batal
             </button>
             <button
               id="btn-save-playlist"
               type="submit"
               disabled={isSubmitting || !name.trim()}
-              style={{
-                padding: '8px 20px',
-                backgroundColor: isSubmitting || !name.trim() ? '#444444' : '#1db954',
-                color: isSubmitting || !name.trim() ? '#888888' : '#000000',
-                fontWeight: 600,
-                border: 'none',
-                borderRadius: '6px',
-                fontSize: '13px',
-                cursor: isSubmitting || !name.trim() ? 'not-allowed' : 'pointer',
-              }}
+              className="musick-btn-primary"
+              style={{ minHeight: '40px' }}
             >
               Simpan
             </button>
@@ -198,6 +172,18 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
   const [isCreating, setIsCreating] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
   const [duplicateTarget, setDuplicateTarget] = useState<Playlist | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !track) return null;
 
@@ -263,13 +249,13 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Tambahkan ke Playlist"
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.75)',
+        inset: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.65)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -279,63 +265,42 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
     >
       <div
         style={{
-          backgroundColor: '#242424',
-          borderRadius: '8px',
+          backgroundColor: 'var(--bg-surface)',
+          borderRadius: 'var(--radius-lg)',
           padding: '24px',
           width: '380px',
           maxWidth: '90vw',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.6)',
-          border: '1px solid #333333',
+          boxShadow: 'var(--shadow-modal)',
+          border: '1px solid var(--border-subtle)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         {duplicateTarget ? (
           <div id="popup-duplicate-confirm">
-            <h3 style={{ margin: '0 0 12px 0', fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
+            <h3 style={{ margin: '0 0 10px 0', fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
               Lagu Sudah Ada
             </h3>
-            <p style={{ margin: '0 0 20px 0', fontSize: '13px', color: '#cccccc', lineHeight: 1.5 }}>
-              Lagu ini sudah ada di playlist <strong>"{duplicateTarget.name}"</strong>. Tambahkan lagi?
+            <p style={{ margin: '0 0 20px 0', fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              Lagu ini sudah ada di playlist <strong style={{ color: 'var(--text-primary)' }}>"{duplicateTarget.name}"</strong>. Tambahkan lagi?
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button
-                id="btn-cancel-duplicate"
-                type="button"
-                onClick={handleCancelDuplicate}
-                style={{
-                  padding: '8px 16px',
-                  backgroundColor: 'transparent',
-                  border: '1px solid #444444',
-                  color: '#cccccc',
-                  borderRadius: '6px',
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
-              >
+              <button id="btn-cancel-duplicate" type="button" onClick={handleCancelDuplicate} className="musick-btn-secondary">
                 Batal
               </button>
               <button
                 id="btn-confirm-duplicate"
                 type="button"
                 onClick={handleConfirmDuplicate}
-                style={{
-                  padding: '8px 16px',
-                  backgroundColor: '#1db954',
-                  color: '#000000',
-                  fontWeight: 600,
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
+                className="musick-btn-primary"
+                style={{ minHeight: '40px' }}
               >
                 Tambahkan lagi
               </button>
             </div>
           </div>
         ) : isCreating ? (
-          <form onSubmit={handleCreateAndAdd} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
+          <form onSubmit={handleCreateAndAdd} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
               Buat Playlist & Tambahkan Lagu
             </h3>
             <input
@@ -346,30 +311,18 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
               value={newPlaylistName}
               onChange={(e) => setNewPlaylistName(e.target.value)}
               autoFocus
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                backgroundColor: '#181818',
-                border: '1px solid #3a3a3a',
-                borderRadius: '6px',
-                color: '#ffffff',
-                fontSize: '13px',
-                boxSizing: 'border-box',
-              }}
+              className="musick-input"
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => setIsCreating(false)}
-                style={{ padding: '6px 12px', backgroundColor: 'transparent', border: '1px solid #444', color: '#ccc', borderRadius: '4px', fontSize: '12px', cursor: 'pointer' }}
-              >
+              <button type="button" onClick={() => setIsCreating(false)} className="musick-btn-secondary">
                 Batal
               </button>
               <button
                 id="btn-modal-submit-create-playlist"
                 type="submit"
                 disabled={!newPlaylistName.trim()}
-                style={{ padding: '6px 14px', backgroundColor: '#1db954', border: 'none', color: '#000', fontWeight: 600, borderRadius: '4px', fontSize: '12px', cursor: 'pointer' }}
+                className="musick-btn-primary"
+                style={{ minHeight: '40px' }}
               >
                 Buat & Tambah
               </button>
@@ -377,23 +330,34 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
           </form>
         ) : (
           <div>
-            <h3 style={{ margin: '0 0 8px 0', fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>
+            <h3 style={{ margin: '0 0 6px 0', fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
               Tambahkan ke Playlist
             </h3>
-            <p style={{ margin: '0 0 16px 0', fontSize: '12px', color: '#888888', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <p
+              style={{
+                margin: '0 0 14px 0',
+                fontSize: '12px',
+                color: 'var(--text-secondary)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
               "{track.title}"
             </p>
 
             <button
               id="btn-modal-create-playlist"
+              type="button"
               onClick={() => setIsCreating(true)}
               style={{
                 width: '100%',
+                minHeight: '42px',
                 padding: '10px 14px',
-                backgroundColor: '#181818',
-                border: '1px dashed #444444',
-                color: '#1db954',
-                borderRadius: '6px',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px dashed var(--border-strong)',
+                color: 'var(--accent-text)',
+                borderRadius: 'var(--radius-sm)',
                 fontSize: '13px',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -404,39 +368,36 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
                 marginBottom: '12px',
               }}
             >
-              <span>➕</span>
+              <PlusIcon size={15} />
               <span>Buat Playlist Baru</span>
             </button>
 
             <div style={{ maxHeight: '220px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {isLoading ? (
-                <div style={{ padding: '16px', textAlign: 'center', color: '#888', fontSize: '12px' }}>Memuat daftar...</div>
+                <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+                  Memuat daftar...
+                </div>
               ) : playlists.length === 0 ? (
-                <div style={{ padding: '16px', textAlign: 'center', color: '#888', fontSize: '12px' }}>Belum ada playlist</div>
+                <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+                  Belum ada playlist.
+                </div>
               ) : (
                 playlists.map((p) => (
                   <button
                     key={p.id}
                     id={`modal-playlist-item-${p.id}`}
+                    type="button"
                     onClick={() => handleSelect(p)}
-                    style={{
-                      padding: '10px 12px',
-                      backgroundColor: 'transparent',
-                      border: 'none',
-                      borderRadius: '4px',
-                      color: '#ffffff',
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      fontSize: '13px',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#2c2c2c')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                    className="musick-nav-btn"
+                    style={{ minHeight: '40px', padding: '8px 10px', justifyContent: 'space-between' }}
                   >
                     <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-                    <span id={`modal-playlist-count-${p.id}`} data-track-count={p.trackCount} style={{ fontSize: '11px', color: '#777777' }}>
+                    <span
+                      id={`modal-playlist-count-${p.id}`}
+                      data-track-count={p.trackCount}
+                      className="musick-tabular"
+                      style={{ fontSize: '11px', color: 'var(--text-muted)', flexShrink: 0 }}
+                    >
                       {p.trackCount} lagu
                     </span>
                   </button>
@@ -444,18 +405,8 @@ export const AddToPlaylistModal: React.FC<AddToPlaylistModalProps> = ({ track, i
               )}
             </div>
 
-            <div style={{ marginTop: '16px', textAlign: 'right' }}>
-              <button
-                onClick={onClose}
-                style={{
-                  padding: '6px 14px',
-                  backgroundColor: 'transparent',
-                  border: 'none',
-                  color: '#888888',
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                }}
-              >
+            <div style={{ marginTop: '14px', textAlign: 'right' }}>
+              <button type="button" onClick={onClose} className="musick-btn-secondary" style={{ minHeight: '36px' }}>
                 Tutup
               </button>
             </div>

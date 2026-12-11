@@ -3,6 +3,15 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import { ConfirmModal } from '../components/ConfirmModal';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CloseIcon,
+  PlayIcon,
+  PlaylistIcon,
+  PlayNextIcon,
+  QueueIcon,
+} from '../components/Icons';
 
 function formatDuration(sec?: number): string {
   if (!sec || isNaN(sec)) return '--:--';
@@ -14,11 +23,17 @@ function formatDuration(sec?: number): string {
 export const PlaylistPage: React.FC = () => {
   const { selectedPlaylistId, navigateTo } = useNavigation();
   const { playTrack, showToast, state: playerState, playNext, addToQueue } = usePlayer();
-  const { activePlaylist: playlist, loadActivePlaylist, deletePlaylist, renamePlaylist, removeTrackFromPlaylist, reorderPlaylistTracks } = useLibrary();
+  const {
+    activePlaylist: playlist,
+    loadActivePlaylist,
+    deletePlaylist,
+    renamePlaylist,
+    removeTrackFromPlaylist,
+    reorderPlaylistTracks,
+  } = useLibrary();
   const [isLoading, setIsLoading] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameVal, setEditNameVal] = useState('');
-
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   useEffect(() => {
@@ -96,26 +111,18 @@ export const PlaylistPage: React.FC = () => {
   };
 
   if (isLoading) {
-    return <div style={{ padding: '40px', textAlign: 'center', color: '#888' }}>Memuat playlist...</div>;
+    return (
+      <div style={{ padding: '48px 28px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+        Memuat playlist...
+      </div>
+    );
   }
 
   if (!playlist) {
     return (
-      <div style={{ padding: '40px', textAlign: 'center', color: '#888' }}>
-        <h3>Playlist tidak ditemukan</h3>
-        <button
-          onClick={() => navigateTo('home')}
-          style={{
-            marginTop: '16px',
-            padding: '8px 16px',
-            backgroundColor: '#1db954',
-            color: '#000',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 600,
-          }}
-        >
+      <div style={{ padding: '48px 28px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+        <h3 style={{ color: 'var(--text-primary)', marginBottom: '12px' }}>Playlist tidak ditemukan</h3>
+        <button type="button" onClick={() => navigateTo('home')} className="musick-btn-primary">
           Kembali ke Beranda
         </button>
       </div>
@@ -123,30 +130,31 @@ export const PlaylistPage: React.FC = () => {
   }
 
   return (
-    <div style={{ padding: '36px 32px', maxWidth: '1000px', margin: '0 auto' }}>
+    <div style={{ padding: '32px 28px 64px', maxWidth: '1000px', margin: '0 auto' }}>
       {/* Header Playlist */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '28px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '28px', flexWrap: 'wrap' }}>
         <div
           style={{
-            width: '120px',
-            height: '120px',
-            borderRadius: '12px',
-            background: 'linear-gradient(135deg, #1db954, #191414)',
+            width: '112px',
+            height: '112px',
+            borderRadius: 'var(--radius-lg)',
+            backgroundColor: 'var(--accent-soft)',
+            border: '1px solid var(--accent-text)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '48px',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
+            color: 'var(--accent-text)',
+            flexShrink: 0,
           }}
         >
-          📁
+          <PlaylistIcon size={44} />
         </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: '13px', fontWeight: 600, color: '#b3b3b3', textTransform: 'uppercase' }}>
+        <div style={{ flex: 1, minWidth: '220px' }}>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
             Playlist Lokal
           </div>
           {isEditingName ? (
-            <form onSubmit={handleSaveRename} style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0 8px 0' }}>
+            <form onSubmit={handleSaveRename} style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 0 10px 0', flexWrap: 'wrap' }}>
               <input
                 id="input-rename-playlist"
                 type="text"
@@ -154,86 +162,64 @@ export const PlaylistPage: React.FC = () => {
                 onChange={(e) => setEditNameVal(e.target.value)}
                 maxLength={100}
                 autoFocus
-                style={{
-                  fontSize: '20px',
-                  fontWeight: 700,
-                  backgroundColor: '#282828',
-                  color: '#ffffff',
-                  border: '1px solid #1db954',
-                  borderRadius: '4px',
-                  padding: '4px 8px',
-                }}
+                className="musick-input"
+                style={{ width: 'auto', minWidth: '220px', fontSize: '16px', fontWeight: 700 }}
               />
-              <button
-                id="btn-save-rename"
-                type="submit"
-                style={{
-                  backgroundColor: '#1db954',
-                  color: '#000',
-                  border: 'none',
-                  padding: '6px 12px',
-                  borderRadius: '4px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
+              <button id="btn-save-rename" type="submit" className="musick-btn-primary" style={{ minHeight: '40px' }}>
                 Simpan
               </button>
-              <button
-                type="button"
-                onClick={() => setIsEditingName(false)}
-                style={{
-                  backgroundColor: 'transparent',
-                  color: '#888',
-                  border: '1px solid #444',
-                  padding: '6px 10px',
-                  borderRadius: '4px',
-                  cursor: 'pointer',
-                }}
-              >
+              <button type="button" onClick={() => setIsEditingName(false)} className="musick-btn-secondary">
                 Batal
               </button>
             </form>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '4px 0 8px 0' }}>
-              <h1 id="playlist-title" style={{ fontSize: '32px', fontWeight: 800, margin: 0, color: '#ffffff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '4px 0 8px 0', flexWrap: 'wrap' }}>
+              <h1
+                id="playlist-title"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 'clamp(24px, 3.5vw, 32px)',
+                  fontWeight: 700,
+                  margin: 0,
+                  color: 'var(--text-primary)',
+                  letterSpacing: '-0.02em',
+                }}
+              >
                 {playlist.name}
               </h1>
               <button
                 id="btn-rename-playlist"
+                type="button"
                 title="Ubah nama playlist"
                 onClick={handleStartRename}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#888888',
-                  fontSize: '14px',
-                  cursor: 'pointer',
-                  padding: '4px',
-                }}
+                className="musick-btn-secondary"
+                style={{ minHeight: '32px', padding: '0 10px', fontSize: '12px' }}
               >
-                ✏️
+                Ubah Nama
               </button>
             </div>
           )}
           {playlist.description && (
-            <p id="playlist-desc" style={{ fontSize: '13px', color: '#b3b3b3', margin: '0 0 10px 0', lineHeight: '1.4' }}>
+            <p id="playlist-desc" style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '0 0 10px 0', lineHeight: 1.5 }}>
               {playlist.description}
             </p>
           )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '13px', color: '#888888' }}>
-            <span id="playlist-track-count">{playlist.trackCount} lagu</span>
-            <span>•</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '13px', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
+            <span id="playlist-track-count" className="musick-tabular">
+              {playlist.trackCount} lagu
+            </span>
             <button
               id="btn-delete-playlist"
+              type="button"
               onClick={handleDeletePlaylist}
               style={{
                 background: 'none',
                 border: 'none',
-                color: '#ff6b6b',
+                color: 'var(--danger)',
                 fontSize: '12px',
+                fontWeight: 600,
                 cursor: 'pointer',
-                padding: 0,
+                padding: '4px 0',
                 textDecoration: 'underline',
               }}
             >
@@ -241,15 +227,29 @@ export const PlaylistPage: React.FC = () => {
             </button>
           </div>
         </div>
+        {playlist.tracks.length > 0 && (
+          <button
+            type="button"
+            className="musick-btn-primary"
+            onClick={() => playTrack(playlist.tracks[0], playlist.tracks)}
+          >
+            <PlayIcon size={16} />
+            <span>Putar Semua</span>
+          </button>
+        )}
       </div>
 
       {/* Track List */}
       {playlist.tracks.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 20px', color: '#777' }}>
-          <div style={{ fontSize: '32px', marginBottom: '12px' }}>📂</div>
-          <div style={{ fontSize: '16px', fontWeight: 600, color: '#fff' }}>Playlist ini masih kosong</div>
-          <p style={{ fontSize: '13px', marginTop: '6px' }}>
-            Cari lagu dan klik tombol ➕ untuk memasukkannya ke playlist ini.
+        <div className="musick-card" style={{ textAlign: 'center', padding: '48px 20px' }}>
+          <div style={{ color: 'var(--text-muted)', marginBottom: '12px', display: 'flex', justifyContent: 'center' }}>
+            <PlaylistIcon size={28} />
+          </div>
+          <div style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)' }}>
+            Playlist ini masih kosong
+          </div>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '6px' }}>
+            Cari lagu dan tekan tombol tambah (+) untuk memasukkannya ke playlist ini.
           </p>
         </div>
       ) : (
@@ -261,26 +261,29 @@ export const PlaylistPage: React.FC = () => {
               <div
                 key={track.playlistTrackId}
                 data-playlist-track-id={track.playlistTrackId}
-                className="track-row playlist-track-row"
+                className={`track-row playlist-track-row musick-track-row${isCurrent ? ' is-current' : ''}`}
+                tabIndex={0}
                 onClick={() => playTrack(track, playlist.tracks)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '10px 16px',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  backgroundColor: isCurrent ? '#242424' : 'transparent',
-                  transition: 'background-color 0.15s',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isCurrent) e.currentTarget.style.backgroundColor = '#1f1f1f';
-                }}
-                onMouseLeave={(e) => {
-                  if (!isCurrent) e.currentTarget.style.backgroundColor = 'transparent';
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    playTrack(track, playlist.tracks);
+                  }
                 }}
               >
-                <div style={{ width: '32px', fontSize: '13px', color: isCurrent ? '#1db954' : '#777777' }}>
-                  {isTrackLoading ? '⏳' : isCurrent ? '▶' : track.position}
+                <div
+                  className="musick-tabular"
+                  style={{
+                    width: '28px',
+                    fontSize: '13px',
+                    color: isCurrent ? 'var(--accent-text)' : 'var(--text-muted)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {isTrackLoading ? '...' : isCurrent ? <PlayIcon size={14} /> : track.position}
                 </div>
 
                 {track.coverUrl && (
@@ -291,122 +294,109 @@ export const PlaylistPage: React.FC = () => {
                     decoding="async"
                     width={40}
                     height={40}
-                    style={{ width: '40px', height: '40px', borderRadius: '4px', marginRight: '14px', objectFit: 'cover' }}
+                    style={{ width: '40px', height: '40px', borderRadius: '4px', objectFit: 'cover', flexShrink: 0 }}
                   />
                 )}
 
-                <div style={{ flex: 1, minWidth: 0, marginRight: '16px' }}>
-                  <div style={{ fontSize: '14px', fontWeight: 600, color: isCurrent ? '#1db954' : '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span className="playlist-track-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{track.title}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontSize: '14px',
+                      fontWeight: 600,
+                      color: isCurrent ? 'var(--accent-text)' : 'var(--text-primary)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <span className="playlist-track-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {track.title}
+                    </span>
                     {isTrackLoading && (
-                      <span style={{ fontSize: '11px', color: '#1db954', fontWeight: 600, flexShrink: 0 }}>
+                      <span style={{ fontSize: '11px', color: 'var(--accent-text)', fontWeight: 600, flexShrink: 0 }}>
                         Memuat...
                       </span>
                     )}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#b3b3b3', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      color: 'var(--text-secondary)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      marginTop: '2px',
+                    }}
+                  >
                     {track.artists?.map((a) => a.name).join(', ') || 'Artis Tidak Diketahui'}
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {/* Reorder Buttons */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                   <button
-                    className="btn-move-track-up"
+                    type="button"
+                    className="btn-move-track-up musick-icon-btn"
                     title="Pindahkan ke atas"
+                    aria-label={`Pindahkan ${track.title} ke atas`}
                     disabled={idx === 0}
                     onClick={(e) => handleMoveTrack(idx, 'up', e)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '11px',
-                      color: idx === 0 ? '#444' : '#888',
-                      cursor: idx === 0 ? 'default' : 'pointer',
-                      padding: '2px 4px',
-                    }}
+                    style={{ minWidth: '30px', minHeight: '30px' }}
                   >
-                    ▲
+                    <ChevronUpIcon size={14} />
                   </button>
                   <button
-                    className="btn-move-track-down"
+                    type="button"
+                    className="btn-move-track-down musick-icon-btn"
                     title="Pindahkan ke bawah"
+                    aria-label={`Pindahkan ${track.title} ke bawah`}
                     disabled={idx === playlist.tracks.length - 1}
                     onClick={(e) => handleMoveTrack(idx, 'down', e)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '11px',
-                      color: idx === playlist.tracks.length - 1 ? '#444' : '#888',
-                      cursor: idx === playlist.tracks.length - 1 ? 'default' : 'pointer',
-                      padding: '2px 4px',
-                    }}
+                    style={{ minWidth: '30px', minHeight: '30px' }}
                   >
-                    ▼
+                    <ChevronDownIcon size={14} />
                   </button>
 
-                  {/* Putar Berikutnya & Tambah ke Antrean */}
                   <button
-                    className="btn-play-next"
+                    type="button"
+                    className="btn-play-next musick-icon-btn"
                     title="Putar Berikutnya"
+                    aria-label={`Putar ${track.title} berikutnya`}
                     onClick={(e) => {
                       e.stopPropagation();
                       playNext(track);
                     }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '13px',
-                      color: '#888',
-                      cursor: 'pointer',
-                      padding: '4px',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-                    onMouseLeave={(e) => (e.currentTarget.style.color = '#888')}
                   >
-                    ⏭
+                    <PlayNextIcon size={15} />
                   </button>
 
                   <button
-                    className="btn-add-to-queue"
+                    type="button"
+                    className="btn-add-to-queue musick-icon-btn"
                     title="Tambah ke Antrean"
+                    aria-label={`Tambah ${track.title} ke antrean`}
                     onClick={(e) => {
                       e.stopPropagation();
                       addToQueue(track);
                     }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '13px',
-                      color: '#888',
-                      cursor: 'pointer',
-                      padding: '4px',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-                    onMouseLeave={(e) => (e.currentTarget.style.color = '#888')}
                   >
-                    📑
+                    <QueueIcon size={15} />
                   </button>
 
-                  {/* Remove Track Button */}
                   <button
-                    className="btn-remove-track"
+                    type="button"
+                    className="btn-remove-track musick-icon-btn"
                     title="Hapus dari playlist ini"
+                    aria-label={`Hapus ${track.title} dari playlist`}
                     onClick={(e) => handleRemoveTrack(track.playlistTrackId, e)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '14px',
-                      color: '#888',
-                      cursor: 'pointer',
-                      padding: '4px',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = '#ff6b6b')}
-                    onMouseLeave={(e) => (e.currentTarget.style.color = '#888')}
+                    style={{ color: 'var(--danger)' }}
                   >
-                    ✕
+                    <CloseIcon size={15} />
                   </button>
 
-                  <div style={{ width: '45px', textAlign: 'right', fontSize: '12px', color: '#777777' }}>
+                  <div className="musick-tabular" style={{ width: '44px', textAlign: 'right', fontSize: '12px', color: 'var(--text-muted)' }}>
                     {formatDuration(track.durationSec)}
                   </div>
                 </div>

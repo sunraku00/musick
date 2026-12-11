@@ -3,22 +3,24 @@ import { ID_STRINGS } from '../../shared/i18n/id';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { RestorePreviewModal, type RestoreSummary } from '../components/RestorePreviewModal';
 import { useToast } from '../contexts/ToastContext';
+import { useTheme } from '../contexts/ThemeContext';
+import { MoonIcon, SunIcon, TrashIcon } from '../components/Icons';
 import logoImg from '../assets/logo.png';
 
 export const SettingsPage: React.FC = () => {
   const { showToast } = useToast();
+  const { theme, setTheme } = useTheme();
   const [audioQuality, setAudioQuality] = useState<'economy' | 'high'>('economy');
   const [activeSourceName, setActiveSourceName] = useState<string>('Memuat...');
   const [keepPlayingOnScreenOff, setKeepPlayingOnScreenOff] = useState<boolean>(true);
   const [appInfo, setAppInfo] = useState<{ version: string; commitHash: string; userDataPath?: string }>({
-    version: '0.2.9',
-    commitHash: 'm2-3-fix',
+    version: '0.2.16',
+    commitHash: 'unknown',
   });
 
   const [clearStatus, setClearStatus] = useState<string | null>(null);
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
 
-  // Fitur M2.3: Cadangkan & Pulihkan
   const [includeHistory, setIncludeHistory] = useState<boolean>(false);
   const [backupStatus, setBackupStatus] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [restoreSummary, setRestoreSummary] = useState<RestoreSummary | null>(null);
@@ -88,7 +90,6 @@ export const SettingsPage: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Batasan format: hanya terima .json. Tolak berkas .db mentah atau .bak saat impor via UI
     if (!file.name.toLowerCase().endsWith('.json')) {
       const msg = 'Hanya berkas format .json yang didukung. Berkas .db mentah atau .bak ditolak.';
       setBackupStatus({ message: msg, type: 'error' });
@@ -97,7 +98,6 @@ export const SettingsPage: React.FC = () => {
       return;
     }
 
-    // Batas aman ukuran 1 MB
     if (file.size > 1024 * 1024) {
       const msg = 'Ukuran berkas cadangan melebihi batas 1 MB.';
       setBackupStatus({ message: msg, type: 'error' });
@@ -159,11 +159,11 @@ export const SettingsPage: React.FC = () => {
           const [activeId, sources, info, savedPowerSetting] = await Promise.all([
             window.musicApi.getActiveSource(),
             window.musicApi.listSources(),
-            window.musicApi.getAppInfo ? window.musicApi.getAppInfo() : Promise.resolve({ version: '0.2.8', commitHash: 'm2-3-fix' }),
+            window.musicApi.getAppInfo ? window.musicApi.getAppInfo() : Promise.resolve({ version: '0.2.16', commitHash: 'unknown' }),
             window.musicApi.dbGetSetting ? window.musicApi.dbGetSetting('keepPlayingOnScreenOff') : Promise.resolve(null),
           ]);
           const match = sources.find((s) => s.id === activeId);
-          setActiveSourceName(match ? `${match.name} (${activeId})` : (activeId || 'YouTube Music'));
+          setActiveSourceName(match ? `${match.name} (${activeId})` : activeId || 'YouTube Music');
           if (info) setAppInfo(info);
           if (savedPowerSetting !== null) {
             setKeepPlayingOnScreenOff(savedPowerSetting !== 'false');
@@ -177,20 +177,63 @@ export const SettingsPage: React.FC = () => {
   }, []);
 
   return (
-    <div style={{ padding: '36px 32px 64px', maxWidth: '800px', margin: '0 auto' }}>
-      <header style={{ marginBottom: '32px' }}>
-        <h2 style={{ fontSize: '24px', fontWeight: 700, margin: '0 0 8px 0', color: '#ffffff' }}>
+    <div style={{ padding: '32px 28px 64px', maxWidth: '820px', margin: '0 auto' }}>
+      <header style={{ marginBottom: '28px' }}>
+        <h2
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: '26px',
+            fontWeight: 700,
+            margin: 0,
+            color: 'var(--text-primary)',
+            letterSpacing: '-0.02em',
+          }}
+        >
           {ID_STRINGS.settings.title}
         </h2>
       </header>
 
+      {/* Tampilan & Tema (R-21, R-34) */}
+      <section className="musick-card" style={{ padding: '22px 24px', marginBottom: '20px' }}>
+        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 12px 0' }}>
+          Tampilan &amp; Tema
+        </h3>
+        <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
+          Pilih tema yang paling nyaman untuk mata Anda. Pilihan tersimpan otomatis di database lokal.
+        </p>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            id="btn-settings-theme-dark"
+            type="button"
+            onClick={() => setTheme('dark')}
+            aria-pressed={theme === 'dark'}
+            className={theme === 'dark' ? 'musick-btn-primary' : 'musick-btn-secondary'}
+            style={{ minHeight: '40px' }}
+          >
+            <MoonIcon size={15} />
+            <span>Tema Gelap</span>
+          </button>
+          <button
+            id="btn-settings-theme-light"
+            type="button"
+            onClick={() => setTheme('light')}
+            aria-pressed={theme === 'light'}
+            className={theme === 'light' ? 'musick-btn-primary' : 'musick-btn-secondary'}
+            style={{ minHeight: '40px' }}
+          >
+            <SunIcon size={15} />
+            <span>Tema Terang</span>
+          </button>
+        </div>
+      </section>
+
       {/* Kualitas Audio */}
-      <section style={{ backgroundColor: '#181818', borderRadius: '8px', padding: '24px', marginBottom: '24px', border: '1px solid #282828' }}>
-        <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#ffffff', margin: '0 0 16px 0' }}>
+      <section className="musick-card" style={{ padding: '22px 24px', marginBottom: '20px' }}>
+        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 14px 0' }}>
           {ID_STRINGS.settings.audioQuality}
         </h3>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', cursor: 'pointer' }}>
             <input
               type="radio"
@@ -198,32 +241,25 @@ export const SettingsPage: React.FC = () => {
               value="economy"
               checked={audioQuality === 'economy'}
               onChange={() => setAudioQuality('economy')}
-              style={{ marginTop: '3px', accentColor: '#1db954' }}
+              style={{ marginTop: '3px', accentColor: 'var(--accent-text)' }}
             />
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 500, color: '#ffffff' }}>
+              <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>
                 Standard / Hemat (WebM Opus ~128 kbps) - Aktif
               </div>
-              <div style={{ fontSize: '12px', color: '#888888', marginTop: '2px' }}>
-                Kualitas terbaik yang disediakan YouTube tanpa login. Estimasi pemakaian kuota: {( (128 * 3600) / (8 * 1024) ).toFixed(1)} MB/jam.
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                Kualitas terbaik yang disediakan YouTube tanpa login. Estimasi pemakaian kuota: {((128 * 3600) / (8 * 1024)).toFixed(1)} MB/jam.
               </div>
             </div>
           </label>
 
-          <label style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', opacity: 0.5, cursor: 'not-allowed' }}>
-            <input
-              type="radio"
-              name="quality"
-              value="high"
-              disabled
-              checked={false}
-              style={{ marginTop: '3px' }}
-            />
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', opacity: 0.55, cursor: 'not-allowed' }}>
+            <input type="radio" name="quality" value="high" disabled checked={false} style={{ marginTop: '3px' }} />
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 500, color: '#888888' }}>
+              <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-secondary)' }}>
                 Tinggi (256 kbps AAC) - Tidak Tersedia
               </div>
-              <div style={{ fontSize: '12px', color: '#666666', marginTop: '2px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
                 Format 256 kbps memerlukan akun YouTube Music Premium. Sumber gratis membatasi aliran maksimal pada ~128 kbps (itag 251 Opus).
               </div>
             </div>
@@ -232,8 +268,8 @@ export const SettingsPage: React.FC = () => {
       </section>
 
       {/* Pemutaran & Daya */}
-      <section style={{ backgroundColor: '#181818', borderRadius: '8px', padding: '24px', marginBottom: '24px', border: '1px solid #282828' }}>
-        <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#ffffff', margin: '0 0 16px 0' }}>
+      <section className="musick-card" style={{ padding: '22px 24px', marginBottom: '20px' }}>
+        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 14px 0' }}>
           {ID_STRINGS.settings.playbackAndPower}
         </h3>
 
@@ -243,122 +279,55 @@ export const SettingsPage: React.FC = () => {
             type="checkbox"
             checked={keepPlayingOnScreenOff}
             onChange={handleToggleScreenOff}
-            style={{ marginTop: '3px', accentColor: '#1db954', width: '16px', height: '16px', cursor: 'pointer' }}
+            style={{ marginTop: '3px', accentColor: 'var(--accent-text)', width: '16px', height: '16px', cursor: 'pointer' }}
           />
           <div>
-            <div style={{ fontSize: '14px', fontWeight: 500, color: '#ffffff' }}>
+            <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>
               {ID_STRINGS.settings.keepPlayingOnScreenOff}
             </div>
-            <div style={{ fontSize: '12px', color: '#888888', marginTop: '4px', lineHeight: '1.5' }}>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.5 }}>
               {ID_STRINGS.settings.keepPlayingOnScreenOffDesc}
             </div>
           </div>
         </label>
       </section>
 
-      {/* ===================================================================== */}
-      {/* Fitur M2.3: Cadangkan & Pulihkan Perpustakaan */}
-      {/* ===================================================================== */}
-      <section
-        id="section-backup-restore"
-        style={{
-          backgroundColor: '#181818',
-          borderRadius: '8px',
-          padding: '24px',
-          marginBottom: '24px',
-          border: '1px solid #282828',
-        }}
-      >
-        <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#ffffff', margin: '0 0 8px 0' }}>
-          Cadangkan & Pulihkan Perpustakaan
+      {/* Cadangkan & Pulihkan */}
+      <section id="section-backup-restore" className="musick-card" style={{ padding: '22px 24px', marginBottom: '20px' }}>
+        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 8px 0' }}>
+          Cadangkan &amp; Pulihkan Perpustakaan
         </h3>
-        <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: '#888888', lineHeight: '1.5' }}>
+        <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
           Ekspor seluruh playlist dan lagu disukai ke berkas JSON berversi (v1) untuk disimpan atau dipindahkan ke perangkat lain.
         </p>
 
-        {/* Opsi Sertakan Riwayat */}
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            marginBottom: '18px',
-            cursor: 'pointer',
-          }}
-        >
+        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', cursor: 'pointer' }}>
           <input
             id="checkbox-include-history"
             type="checkbox"
             checked={includeHistory}
             onChange={(e) => setIncludeHistory(e.target.checked)}
-            style={{ accentColor: '#1db954', width: '15px', height: '15px', cursor: 'pointer' }}
+            style={{ accentColor: 'var(--accent-text)', width: '15px', height: '15px', cursor: 'pointer' }}
           />
-          <span style={{ fontSize: '13px', color: '#cccccc' }}>
-            Sertakan riwayat pemutaran & riwayat pencarian dalam berkas cadangan
+          <span style={{ fontSize: '13px', color: 'var(--text-primary)' }}>
+            Sertakan riwayat pemutaran &amp; riwayat pencarian dalam berkas cadangan
           </span>
         </label>
 
-        {/* Tombol Ekspor & Impor */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <button
-            id="btn-export-backup"
-            onClick={handleExportBackup}
-            style={{
-              padding: '10px 20px',
-              backgroundColor: '#242424',
-              color: '#ffffff',
-              border: '1px solid #3e3e3e',
-              borderRadius: '6px',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              transition: 'background-color 0.15s, border-color 0.15s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#2c2c2c';
-              e.currentTarget.style.borderColor = '#666666';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#242424';
-              e.currentTarget.style.borderColor = '#3e3e3e';
-            }}
-          >
-            <span>📤</span> Ekspor Cadangan (.json)
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <button id="btn-export-backup" type="button" onClick={handleExportBackup} className="musick-btn-secondary">
+            Ekspor Cadangan (.json)
           </button>
 
           <button
             id="btn-import-backup"
+            type="button"
             onClick={() => fileInputRef.current?.click()}
-            style={{
-              padding: '10px 20px',
-              backgroundColor: '#242424',
-              color: '#ffffff',
-              border: '1px solid #3e3e3e',
-              borderRadius: '6px',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              transition: 'background-color 0.15s, border-color 0.15s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#2c2c2c';
-              e.currentTarget.style.borderColor = '#666666';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#242424';
-              e.currentTarget.style.borderColor = '#3e3e3e';
-            }}
+            className="musick-btn-secondary"
           >
-            <span>📥</span> Pulihkan dari Cadangan (.json)
+            Pulihkan dari Cadangan (.json)
           </button>
 
-          {/* Hidden input file untuk memilih .json */}
           <input
             id="input-file-backup"
             ref={fileInputRef}
@@ -369,80 +338,82 @@ export const SettingsPage: React.FC = () => {
           />
         </div>
 
-        {/* Pesan status feedback */}
         {backupStatus && (
           <div
             id="backup-status-msg"
             style={{
               marginTop: '14px',
               padding: '10px 14px',
-              borderRadius: '6px',
+              borderRadius: 'var(--radius-sm)',
               fontSize: '12px',
-              backgroundColor: backupStatus.type === 'success' ? '#122617' : '#331616',
-              border: backupStatus.type === 'success' ? '1px solid #1db954' : '1px solid #e22134',
-              color: backupStatus.type === 'success' ? '#1db954' : '#ff7a8a',
+              backgroundColor: backupStatus.type === 'success' ? 'var(--accent-soft)' : 'var(--danger-bg)',
+              border: backupStatus.type === 'success' ? '1px solid var(--accent-text)' : '1px solid var(--danger-border)',
+              color: backupStatus.type === 'success' ? 'var(--accent-text)' : 'var(--danger)',
             }}
           >
-            {backupStatus.type === 'success' ? '✓ ' : '✕ '}
             {backupStatus.message}
           </div>
         )}
 
-        <div style={{ marginTop: '12px', fontSize: '11px', color: '#666666' }}>
-          * Format yang didukung: JSON standar Musick (v1, maks. 1 MB). Berkas .db atau .bak ditolak demi keamanan data.
+        <div style={{ marginTop: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>
+          Format yang didukung: JSON standar Musick (v1, maks. 1 MB). Berkas .db atau .bak ditolak demi keamanan data.
         </div>
       </section>
 
-      {/* Privasi dan Lisensi */}
-      <section style={{ backgroundColor: '#181818', borderRadius: '8px', padding: '24px', border: '1px solid #282828' }}>
-        <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#ffffff', margin: '0 0 12px 0' }}>
+      {/* Privasi & Tentang */}
+      <section className="musick-card" style={{ padding: '22px 24px' }}>
+        <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: '0 0 10px 0' }}>
           {ID_STRINGS.settings.privacyTitle}
         </h3>
-        <p style={{ margin: 0, fontSize: '13px', color: '#b3b3b3', lineHeight: '1.6' }}>
+        <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
           {ID_STRINGS.settings.privacyText}
         </p>
 
-        {/* Tombol Hapus Riwayat Permanen */}
-        <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #282828' }}>
-          <button
-            id="btn-clear-history"
-            onClick={handleClearHistory}
-            style={{
-              padding: '8px 16px',
-              backgroundColor: '#3d1d1d',
-              color: '#ff8a8a',
-              border: '1px solid #5c2222',
-              borderRadius: '6px',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'background-color 0.15s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#5c2222')}
-            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#3d1d1d')}
-          >
-            🗑 Hapus Riwayat Putar & Cari
+        <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <button id="btn-clear-history" type="button" onClick={handleClearHistory} className="musick-btn-danger">
+            <TrashIcon size={15} />
+            <span>Hapus Riwayat Putar &amp; Cari</span>
           </button>
           {clearStatus && (
-            <span id="clear-status-msg" style={{ marginLeft: '12px', fontSize: '12px', color: '#1db954' }}>
-              ✓ {clearStatus}
+            <span id="clear-status-msg" style={{ fontSize: '12px', color: 'var(--accent-text)' }}>
+              {clearStatus}
             </span>
           )}
         </div>
 
-        <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #282828', fontSize: '12px', color: '#777777', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div
+          style={{
+            marginTop: '20px',
+            paddingTop: '16px',
+            borderTop: '1px solid var(--border-subtle)',
+            fontSize: '12px',
+            color: 'var(--text-secondary)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px' }}>
-            <img src={logoImg} alt="Musick Logo" id="about-app-logo" style={{ width: '48px', height: '48px', borderRadius: '10px', objectFit: 'cover' }} />
+            <img
+              src={logoImg}
+              alt="Logo Musick"
+              id="about-app-logo"
+              style={{ width: '48px', height: '48px', borderRadius: '10px', objectFit: 'cover' }}
+            />
             <div>
-              <div style={{ fontSize: '16px', fontWeight: 600, color: '#ffffff' }}>Musick</div>
-              <div style={{ fontSize: '12px', color: '#b3b3b3' }}>Aplikasi Pemutar Musik Windows Ringan dan Mandiri</div>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>Musick</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                Aplikasi Pemutar Musik Windows Ringan dan Mandiri
+              </div>
             </div>
           </div>
-          <div id="app-version-info">Musick v{appInfo.version} ({appInfo.commitHash}) • Desktop Windows 64-bit • Dibangun dengan Electron + React</div>
-          <div id="app-userdata-path" style={{ color: '#888888' }}>
+          <div id="app-version-info">
+            Musick v{appInfo.version} ({appInfo.commitHash}), Desktop Windows 64-bit, Electron + React
+          </div>
+          <div id="app-userdata-path" style={{ color: 'var(--text-muted)', wordBreak: 'break-all' }}>
             Lokasi data: {appInfo.userDataPath || 'Memuat...'}
           </div>
-          <div id="active-source-badge" style={{ color: '#1db954', fontWeight: 500 }}>
+          <div id="active-source-badge" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>
             Sumber musik aktif: {activeSourceName}
           </div>
         </div>
