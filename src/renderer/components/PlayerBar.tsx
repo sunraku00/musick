@@ -5,6 +5,7 @@ import { ID_STRINGS } from '../../shared/i18n/id';
 import { AddToPlaylistModal } from './PlaylistModal';
 import {
   HeartIcon,
+  LyricsIcon,
   MusicNoteIcon,
   NextIcon,
   PauseIcon,
@@ -76,6 +77,8 @@ export const PlayerBar: React.FC = () => {
     toggleShuffle,
     toggleQueueOpen,
     isQueueOpen,
+    isLyricsOpen,
+    setIsLyricsOpen,
   } = usePlayer();
   const { isLiked: checkLiked, toggleLike } = useLibrary();
   const { currentTrack, status, positionSec, durationSec, volume, isMuted, error } = state;
@@ -467,10 +470,33 @@ export const PlayerBar: React.FC = () => {
         />
 
         <button
+          id="btn-toggle-lyrics"
+          type="button"
+          className="musick-icon-btn"
+          onClick={() => {
+            const next = !isLyricsOpen;
+            setIsLyricsOpen(next);
+            if (next && isQueueOpen) toggleQueueOpen();
+          }}
+          aria-label="Lirik Lagu"
+          aria-expanded={isLyricsOpen}
+          title="Buka/Tutup Lirik Lagu"
+          style={{
+            color: isLyricsOpen ? 'var(--accent-text)' : 'var(--text-secondary)',
+            backgroundColor: isLyricsOpen ? 'var(--accent-soft)' : 'transparent',
+          }}
+        >
+          <LyricsIcon size={18} />
+        </button>
+
+        <button
           id="btn-toggle-queue"
           type="button"
           className="musick-icon-btn"
-          onClick={toggleQueueOpen}
+          onClick={() => {
+            if (!isQueueOpen && isLyricsOpen) setIsLyricsOpen(false);
+            toggleQueueOpen();
+          }}
           aria-label="Antrean Pemutaran"
           aria-expanded={isQueueOpen}
           title="Buka/Tutup Antrean Pemutaran"

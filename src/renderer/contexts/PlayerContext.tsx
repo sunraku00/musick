@@ -32,6 +32,8 @@ interface PlayerContextValue {
   reorderQueue: (fromIndex: number, toIndex: number) => Promise<void>;
   isQueueOpen: boolean;
   setIsQueueOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  isLyricsOpen: boolean;
+  setIsLyricsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleQueueOpen: () => void;
   pendingDuplicateQueue: { track: Track; action: 'add' | 'next' } | null;
   confirmDuplicateQueue: () => void;
@@ -51,6 +53,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [state, setState] = useState<PlayerState>(machine.getState());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isQueueOpen, setIsQueueOpen] = useState(false);
+  const [isLyricsOpen, setIsLyricsOpen] = useState(false);
   const [pendingDuplicateQueue, setPendingDuplicateQueue] = useState<{ track: Track; action: 'add' | 'next' } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -678,6 +681,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     reorderQueue,
     isQueueOpen,
     setIsQueueOpen,
+    isLyricsOpen,
+    setIsLyricsOpen,
     toggleQueueOpen,
     pendingDuplicateQueue,
     confirmDuplicateQueue,

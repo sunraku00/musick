@@ -91,3 +91,17 @@ export interface PlaylistTrackItem extends Track {
 export interface PlaylistDetails extends Playlist {
   readonly tracks: readonly PlaylistTrackItem[];
 }
+
+export interface LyricsLine {
+  readonly text: string;
+  readonly startMs: number;
+  readonly endMs: number;
+}
+
+export interface LyricsResult {
+  readonly available: boolean;
+  readonly hasTimestamps: boolean;
+  readonly lines: readonly LyricsLine[];
+  readonly text: string;
+  readonly source: string | null;
+}

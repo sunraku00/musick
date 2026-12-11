@@ -214,3 +214,11 @@ export const AlertIcon: React.FC<IconProps> = ({ size = 17 }) => (
     <circle cx="12" cy="17" r="0.6" fill="currentColor" stroke="none" />
   </svg>
 );
+
+export const LyricsIcon: React.FC<IconProps> = ({ size = 17 }) => (
+  <svg {...baseProps(size)}>
+    <path d="M4 6h16M4 11h11M4 16h8" />
+    <circle cx="17.5" cy="16.5" r="2.5" />
+    <path d="M20 16.5V10" />
+  </svg>
+);

@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { MusicSourceError, type MusicSourceErrorPayload } from '../shared/errors';
 import { IPC_CHANNELS, type AppInfo, type ClearHistoryResult, type LibraryChangeEvent, type MusicApi, type PowerBlockerStatus, type SavedPlayback } from '../shared/ipc';
-import type { Album, Artist, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from '../shared/types';
+import type { Album, Artist, LyricsResult, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from '../shared/types';
 
 interface IpcResult<T> {
   success: boolean;
@@ -41,6 +41,9 @@ const api: MusicApi = {
   },
   getAlbum: (sourceId: string): Promise<Album> => {
     return invokeIpc<Album>(IPC_CHANNELS.GET_ALBUM, sourceId);
+  },
+  getLyrics: (sourceId: string, title?: string, artist?: string): Promise<LyricsResult> => {
+    return invokeIpc<LyricsResult>(IPC_CHANNELS.GET_LYRICS, sourceId, title, artist);
   },
   resolveStream: (sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo> => {
     return invokeIpc<StreamInfo>(IPC_CHANNELS.RESOLVE_STREAM, sourceId, options);

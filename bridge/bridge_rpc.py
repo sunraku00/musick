@@ -10,6 +10,8 @@ import re
 import sys
 import threading
 import time
+import urllib.parse
+import urllib.request
 from ytmusicapi import YTMusic
 import yt_dlp
 
@@ -539,6 +541,183 @@ def handle_album(params):
     }
 
 
+def _extract_ytmusic_lyrics(client, browse_id):
+    throttle_request()
+    try:
+        lyrics_data = client.get_lyrics(browse_id, timestamps=True)
+    except Exception:
+        throttle_request()
+        try:
+            lyrics_data = client.get_lyrics(browse_id)
+        except Exception:
+            return None
+
+    if not lyrics_data or not lyrics_data.get('lyrics'):
+        return None
+
+    raw_lyrics = lyrics_data.get('lyrics')
+    source_name = lyrics_data.get('source') or 'YouTube Music'
+    has_timestamps = bool(lyrics_data.get('hasTimestamps')) and isinstance(raw_lyrics, list)
+
+    if has_timestamps:
+        lines = []
+        for item in raw_lyrics:
+            if isinstance(item, dict):
+                text_line = str(item.get('text', '')).strip()
+                start_ms = int(item.get('start_time') or 0)
+                end_ms = int(item.get('end_time') or start_ms)
+            else:
+                text_line = str(getattr(item, 'text', '')).strip()
+                start_ms = int(getattr(item, 'start_time', 0) or 0)
+                end_ms = int(getattr(item, 'end_time', start_ms) or start_ms)
+            lines.append({'text': text_line, 'startMs': start_ms, 'endMs': end_ms})
+        if lines:
+            full_text = '\n'.join(l['text'] for l in lines if l['text'])
+            return {
+                'available': True,
+                'hasTimestamps': True,
+                'lines': lines,
+                'text': full_text,
+                'source': source_name,
+            }
+
+    text_str = str(raw_lyrics).strip()
+    if text_str:
+        return {
+            'available': True,
+            'hasTimestamps': False,
+            'lines': [],
+            'text': text_str,
+            'source': source_name,
+        }
+    return None
+
+
+def _clean_title_for_lyrics(title):
+    if not title:
+        return ''
+    cleaned = re.sub(r'[\(\[][^\)\]]*(?:official|video|audio|lyric|lirik|live|remaster|visualizer|clip|hd|4k|feat\.?|ft\.?)[^\)\]]*[\)\]]', '', title, flags=re.IGNORECASE)
+    cleaned = re.sub(r'\s+', ' ', cleaned).strip(' -–—')
+    return cleaned or title.strip()
+
+
+def parse_lrc_lines(lrc_text):
+    lines = []
+    rx = re.compile(r'\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)')
+    for raw in str(lrc_text or '').splitlines():
+        m = rx.match(raw.strip())
+        if not m:
+            continue
+        mins = int(m.group(1))
+        secs = int(m.group(2))
+        frac = m.group(3) or '0'
+        ms_part = int(frac.ljust(3, '0')[:3])
+        start_ms = (mins * 60 + secs) * 1000 + ms_part
+        text = m.group(4).strip()
+        lines.append({'text': text, 'startMs': start_ms, 'endMs': start_ms + 4000})
+    for i in range(len(lines) - 1):
+        lines[i]['endMs'] = max(lines[i]['startMs'], lines[i + 1]['startMs'])
+    return lines
+
+
+def _fetch_lrclib_lyrics(title, artist):
+    if not title:
+        return None
+    clean_t = _clean_title_for_lyrics(title)
+    clean_a = (artist or '').split(',')[0].strip()
+
+    urls = []
+    if clean_a:
+        urls.append('https://lrclib.net/api/get?' + urllib.parse.urlencode({'track_name': clean_t, 'artist_name': clean_a}))
+    urls.append('https://lrclib.net/api/search?' + urllib.parse.urlencode({'q': f'{clean_t} {clean_a}'.strip()}))
+
+    for url in urls:
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'Musick/0.2.18'})
+            with urllib.request.urlopen(req, timeout=4.5) as resp:
+                payload = json.loads(resp.read().decode('utf-8'))
+            item = payload[0] if isinstance(payload, list) and payload else (payload if isinstance(payload, dict) else None)
+            if not item:
+                continue
+            synced = item.get('syncedLyrics')
+            plain = item.get('plainLyrics')
+            if synced:
+                lines = parse_lrc_lines(synced)
+                if lines:
+                    return {
+                        'available': True,
+                        'hasTimestamps': True,
+                        'lines': lines,
+                        'text': '\n'.join(l['text'] for l in lines if l['text']),
+                        'source': 'LRCLIB',
+                    }
+            if plain and str(plain).strip():
+                return {
+                    'available': True,
+                    'hasTimestamps': False,
+                    'lines': [],
+                    'text': str(plain).strip(),
+                    'source': 'LRCLIB',
+                }
+        except Exception:
+            continue
+    return None
+
+
+def handle_lyrics(params):
+    source_id = params.get('sourceId', '').strip()
+    title = str(params.get('title') or '').strip()
+    artist = str(params.get('artist') or '').strip()
+    if not source_id:
+        raise ValueError('Parameter sourceId diperlukan')
+    if ':' in source_id:
+        source_id = source_id.split(':', 1)[1]
+
+    client, _ = get_yt()
+
+    # Lapis 1: Cek langsung watch playlist dari videoId lagu saat ini
+    if re.match(r'^[a-zA-Z0-9_-]{11}$', source_id):
+        try:
+            watch = client.get_watch_playlist(videoId=source_id) or {}
+            lyrics_browse_id = watch.get('lyrics')
+            if lyrics_browse_id:
+                res = _extract_ytmusic_lyrics(client, lyrics_browse_id)
+                if res:
+                    return res
+        except Exception:
+            pass
+
+    # Lapis 2: Jika videoId adalah video non-resmi/konser, cari versi song resmi di YTMusic
+    if title:
+        try:
+            clean_t = _clean_title_for_lyrics(title)
+            clean_a = artist.split(',')[0].strip() if artist else ''
+            q = f"{clean_t} {clean_a}".strip()
+            throttle_request()
+            songs = client.search(q, filter='songs') or []
+            for cand in songs[:2]:
+                cand_id = cand.get('videoId')
+                if not cand_id or cand_id == source_id:
+                    continue
+                throttle_request()
+                watch = client.get_watch_playlist(videoId=cand_id) or {}
+                lyrics_browse_id = watch.get('lyrics')
+                if lyrics_browse_id:
+                    res = _extract_ytmusic_lyrics(client, lyrics_browse_id)
+                    if res:
+                        return res
+        except Exception:
+            pass
+
+    # Lapis 3: Fallback ke API publik LRCLIB (mendukung LRC bertimestamp & teks biasa)
+    if title:
+        res = _fetch_lrclib_lyrics(title, artist)
+        if res:
+            return res
+
+    return {'available': False, 'hasTimestamps': False, 'lines': [], 'text': '', 'source': None}
+
+
 def write_response(data):
     with _stdout_lock:
         sys.stdout.write(json.dumps(data) + '\n')
@@ -561,6 +740,8 @@ def process_rpc_request(req):
             res = handle_artist(params)
         elif method == 'album':
             res = handle_album(params)
+        elif method == 'lyrics':
+            res = handle_lyrics(params)
         elif method == 'resolve' or method == 'prefetch':
             res = handle_resolve(params)
         else:

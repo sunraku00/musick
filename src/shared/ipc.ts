@@ -1,10 +1,11 @@
-import type { Album, Artist, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from './types';
+import type { Album, Artist, LyricsResult, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from './types';
 
 export const IPC_CHANNELS = {
   SEARCH: 'music:search',
   GET_TRACK: 'music:get-track',
   GET_ARTIST: 'music:get-artist',
   GET_ALBUM: 'music:get-album',
+  GET_LYRICS: 'music:get-lyrics',
   RESOLVE_STREAM: 'music:resolve-stream',
   PREFETCH_STREAM: 'music:prefetch-stream',
   CLEAR_STREAM_CACHE: 'music:clear-stream-cache',
@@ -81,6 +82,7 @@ export interface MusicApi {
   getTrack(sourceId: string): Promise<Track>;
   getArtist(sourceId: string): Promise<Artist>;
   getAlbum(sourceId: string): Promise<Album>;
+  getLyrics(sourceId: string, title?: string, artist?: string): Promise<LyricsResult>;
   resolveStream(sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo>;
   prefetchStream?(sourceId: string): Promise<StreamInfo | null>;
   clearStreamCache?(): Promise<boolean>;

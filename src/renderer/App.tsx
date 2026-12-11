@@ -13,12 +13,13 @@ import { AlbumPage } from './pages/AlbumPage';
 import { LikedSongsPage } from './pages/LikedSongsPage';
 import { PlaylistPage } from './pages/PlaylistPage';
 import { QueuePanel } from './components/QueuePanel';
+import { LyricsPanel } from './components/LyricsPanel';
 import { DuplicateQueueModal } from './components/DuplicateQueueModal';
 import { ToastProvider, useToast } from './contexts/ToastContext';
 
 const AppContent: React.FC = () => {
   const { currentPage } = useNavigation();
-  const { state, togglePlay, seek, setVolume, toggleMute, isQueueOpen, setIsQueueOpen } = usePlayer();
+  const { state, togglePlay, seek, setVolume, toggleMute, isQueueOpen, setIsQueueOpen, isLyricsOpen, setIsLyricsOpen } = usePlayer();
   const { toastMessage, toastType } = useToast();
 
   // Aksesibilitas Keyboard Global (PRD F2)
@@ -129,6 +130,9 @@ const AppContent: React.FC = () => {
 
       {/* Slide-out Queue Panel */}
       <QueuePanel isOpen={isQueueOpen} onClose={() => setIsQueueOpen(false)} />
+
+      {/* Slide-out Lyrics Panel */}
+      <LyricsPanel isOpen={isLyricsOpen} onClose={() => setIsLyricsOpen(false)} />
 
       {/* Modal Konfirmasi Duplikat Antrean */}
       <DuplicateQueueModal />

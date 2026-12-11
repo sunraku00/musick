@@ -1,0 +1,105 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, it, expect, vi } from 'vitest';
+import { LyricsPanel, findActiveLyricIndex } from '../../src/renderer/components/LyricsPanel';
+import type { LyricsLine, Track } from '../../src/shared/types';
+
+const mockTrack: Track = {
+  id: 'ytmusic:vmS5PFTn6tE',
+  source: 'ytmusic',
+  sourceId: 'vmS5PFTn6tE',
+  title: 'Tunggu Aku Di Jakarta',
+  artists: [{ id: 'ytmusic:art1', name: 'Sheila On 7' }],
+  durationSec: 270,
+  isAvailable: true,
+};
+
+let mockPositionSec = 12;
+
+vi.mock('../../src/renderer/contexts/PlayerContext', () => ({
+  usePlayer: () => ({
+    state: {
+      status: 'playing',
+      currentTrack: mockTrack,
+      queue: [mockTrack],
+      currentIndex: 0,
+      positionSec: mockPositionSec,
+      durationSec: 270,
+      volume: 0.8,
+      isMuted: false,
+      isShuffled: false,
+      repeatMode: 'off',
+      error: null,
+    },
+    seek: vi.fn(),
+  }),
+}));
+
+describe('Fitur Lirik (LyricsPanel & findActiveLyricIndex)', () => {
+  it('findActiveLyricIndex memilih baris lirik aktif berdasarkan posisi waktu ms', () => {
+    const lines: LyricsLine[] = [
+      { text: 'Baris 1', startMs: 5000, endMs: 10000 },
+      { text: 'Baris 2', startMs: 10000, endMs: 16000 },
+      { text: 'Baris 3', startMs: 16000, endMs: 22000 },
+    ];
+    expect(findActiveLyricIndex(lines, 2000)).toBe(-1);
+    expect(findActiveLyricIndex(lines, 5000)).toBe(0);
+    expect(findActiveLyricIndex(lines, 12500)).toBe(1);
+    expect(findActiveLyricIndex(lines, 30000)).toBe(2);
+    expect(findActiveLyricIndex([], 5000)).toBe(-1);
+  });
+
+  it('merender pesan tidak tersedia bila available === false', () => {
+    const html = renderToStaticMarkup(
+      <LyricsPanel
+        isOpen={true}
+        onClose={() => {}}
+        initialLyrics={{ available: false, hasTimestamps: false, lines: [], text: '', source: null }}
+      />
+    );
+    expect(html).toContain('id="lyrics-unavailable"');
+    expect(html).toContain('Lirik tidak tersedia untuk lagu ini.');
+  });
+
+  it('merender teks lirik statis dan kredit sumber bila hasTimestamps === false', () => {
+    const html = renderToStaticMarkup(
+      <LyricsPanel
+        isOpen={true}
+        onClose={() => {}}
+        initialLyrics={{
+          available: true,
+          hasTimestamps: false,
+          lines: [],
+          text: 'Aku di sini dan kau di sana',
+          source: 'LyricFind',
+        }}
+      />
+    );
+    expect(html).toContain('id="lyrics-static-text"');
+    expect(html).toContain('Aku di sini dan kau di sana');
+    expect(html).toContain('Sumber: LyricFind');
+  });
+
+  it('merender daftar lirik bertimestamp dan menyorot baris aktif sesuai positionSec', () => {
+    mockPositionSec = 12;
+    const html = renderToStaticMarkup(
+      <LyricsPanel
+        isOpen={true}
+        onClose={() => {}}
+        initialLyrics={{
+          available: true,
+          hasTimestamps: true,
+          lines: [
+            { text: 'Baris pertama', startMs: 4000, endMs: 9000 },
+            { text: 'Baris kedua aktif', startMs: 9000, endMs: 15000 },
+          ],
+          text: 'Baris pertama\nBaris kedua aktif',
+          source: 'Musixmatch',
+        }}
+      />
+    );
+    expect(html).toContain('id="lyrics-synced-list"');
+    expect(html).toContain('Baris kedua aktif');
+    expect(html).toContain('Sumber: Musixmatch');
+  });
+});
