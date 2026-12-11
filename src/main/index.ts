@@ -162,6 +162,7 @@ function ensureOverlayWindow(): BrowserWindow {
     ...bounds,
     frame: false,
     transparent: true,
+    backgroundColor: '#00000000',
     alwaysOnTop: true,
     skipTaskbar: true,
     focusable: false,

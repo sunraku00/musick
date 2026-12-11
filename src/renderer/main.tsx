@@ -9,6 +9,7 @@ const isLyricsOverlay =
   new URLSearchParams(window.location.search).get('overlay') === 'lyrics';
 
 if (isLyricsOverlay) {
+  document.documentElement.classList.add('musick-overlay-mode');
   document.documentElement.style.backgroundColor = 'transparent';
   document.body.style.backgroundColor = 'transparent';
 }

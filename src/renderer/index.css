@@ -87,6 +87,13 @@ body,
   overflow: hidden;
 }
 
+html.musick-overlay-mode,
+html.musick-overlay-mode body,
+html.musick-overlay-mode #root {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
 /* Global keyboard focus visibility (R-32) */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--focus-ring);
