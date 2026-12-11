@@ -7,7 +7,6 @@ import type { LyricsResult, SourceMeta, Track } from '../shared/types';
 import { MockSource } from './adapters/mock/mockSource';
 import { YtMusicSource } from './adapters/ytmusic/ytmusicSource';
 import { DatabaseService } from './db/database';
-import { WhisperLyricsService } from './whisperLyrics';
 
 declare const __COMMIT_HASH__: string;
 
@@ -86,8 +85,6 @@ export function registerIpcHandlers(
   updateBlocker?: (isPlaying: boolean) => { active: boolean; blockerId: number | null; settingEnabled: boolean },
   getBlockerStatus?: () => { active: boolean; blockerId: number | null; settingEnabled: boolean }
 ): void {
-  const whisperLyrics = new WhisperLyricsService(sourceManager);
-
   // Helper pembungkus untuk serialisasi error IPC
   const handleIpc = <TArgs extends unknown[], TReturn>(
     channel: string,
@@ -133,14 +130,6 @@ export function registerIpcHandlers(
       return (active as any).getLyrics(sourceId, title, artist, durationSec);
     }
     return { available: false, hasTimestamps: false, lines: [], text: '', source: null };
-  });
-
-  handleIpc(IPC_CHANNELS.GENERATE_AI_LYRICS, async (sourceId: string) => {
-    const res = await whisperLyrics.generateLyrics(sourceId);
-    if (res.available) {
-      dbService?.saveCustomLyrics(sourceId, res);
-    }
-    return res;
   });
 
   handleIpc(IPC_CHANNELS.SEARCH_LYRICS, async (query: string) => {

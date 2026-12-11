@@ -1011,6 +1011,16 @@ export class DatabaseService {
     if (!row) return null;
 
     let lyrics: LyricsResult | null = null;
+    if (row.has_custom === 1 && row.source_label === 'AI Whisper (Lokal)') {
+      // Bersihkan hasil transkripsi AI Whisper lama yang tidak akurat agar bisa mengambil lirik asli
+      this.deleteCustomLyrics(cleanId);
+      return {
+        sourceId: row.source_id,
+        hasCustom: false,
+        lyrics: null,
+        offsetMs: Number(row.offset_ms || 0),
+      };
+    }
     if (row.has_custom === 1) {
       let lines: LyricsLine[] = [];
       try {

@@ -61,6 +61,13 @@ describe('Custom Lyrics, LRC Parser & Per-Track Sync Offset', () => {
       const afterReset = db.getTrackLyrics(sourceId);
       expect(afterReset?.hasCustom).toBe(false);
       expect(afterReset?.lyrics).toBeNull();
+
+      // Hasil AI Whisper lama otomatis dibersihkan agar tidak menampilkan teks acak
+      const staleAi = parseClientLrcText('[00:05.00] otto ati kalah swanimpisi', 'AI Whisper (Lokal)');
+      db.saveCustomLyrics(sourceId, staleAi);
+      const cleared = db.getTrackLyrics(sourceId);
+      expect(cleared?.hasCustom).toBe(false);
+      expect(cleared?.lyrics).toBeNull();
     } finally {
       db.close();
       fs.rmSync(tmpDir, { recursive: true, force: true });

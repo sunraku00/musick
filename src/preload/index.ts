@@ -45,9 +45,6 @@ const api: MusicApi = {
   getLyrics: (sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult> => {
     return invokeIpc<LyricsResult>(IPC_CHANNELS.GET_LYRICS, sourceId, title, artist, durationSec);
   },
-  generateAiLyrics: (sourceId: string): Promise<LyricsResult> => {
-    return invokeIpc<LyricsResult>(IPC_CHANNELS.GENERATE_AI_LYRICS, sourceId);
-  },
   searchLyricsCandidates: (query: string): Promise<LyricsCandidate[]> => {
     return invokeIpc<LyricsCandidate[]>(IPC_CHANNELS.SEARCH_LYRICS, query);
   },

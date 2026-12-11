@@ -50,7 +50,6 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
 
   const [lyrics, setLyrics] = useState<LyricsResult | null>(initialLyrics);
   const [isLoading, setIsLoading] = useState(false);
-  const [isAiGenerating, setIsAiGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [syncOffsetMs, setSyncOffsetMs] = useState(0);
@@ -62,6 +61,10 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
   const [lyricCandidates, setLyricCandidates] = useState<LyricsCandidate[]>([]);
   const [isSearchingLyrics, setIsSearchingLyrics] = useState(false);
   const [editorText, setEditorText] = useState('');
+  const [isAlignPickMode, setIsAlignPickMode] = useState(false);
+  const [isTapSyncOpen, setIsTapSyncOpen] = useState(false);
+  const [tapLines, setTapLines] = useState<string[]>([]);
+  const [tapTimesMs, setTapTimesMs] = useState<number[]>([]);
 
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -75,6 +78,10 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
   useEffect(() => {
     setSyncOffsetMs(0);
     setIsManageOpen(false);
+    setIsAlignPickMode(false);
+    setIsTapSyncOpen(false);
+    setTapLines([]);
+    setTapTimesMs([]);
     setLyricCandidates([]);
     if (currentTrack) {
       const artistName = currentTrack.artists?.map((a) => a.name).join(', ') || '';
@@ -123,7 +130,6 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
     const artistName = currentTrack.artists?.map((a) => a.name).join(', ') || '';
     const effectiveDur = Math.round(durationSec || currentTrack.durationSec || 0);
     setIsLoading(true);
-    setIsAiGenerating(false);
     setLyrics(null);
     setIsCustomActive(false);
     setErrorMsg(null);
@@ -172,30 +178,11 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
         }
 
         const res = await window.musicApi.getLyrics(sourceId, currentTrack.title, artistName, effectiveDur);
-        if (cancelled) return;
-        if (!res.available && typeof window.musicApi?.generateAiLyrics === 'function') {
-          setIsLoading(false);
-          setIsAiGenerating(true);
-          try {
-            const aiRes = await window.musicApi.generateAiLyrics(sourceId);
-            if (!cancelled) {
-              setIsAiGenerating(false);
-              finishWithLyrics(aiRes, Boolean(aiRes.available));
-            }
-          } catch (aiErr: unknown) {
-            if (!cancelled) {
-              setIsAiGenerating(false);
-              setErrorMsg(aiErr instanceof Error ? aiErr.message : 'Gagal membuat lirik dengan AI.');
-            }
-          }
-          return;
-        }
         finishWithLyrics(res, false);
       } catch (err: unknown) {
         if (!cancelled) {
           setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat lirik lagu.');
           setIsLoading(false);
-          setIsAiGenerating(false);
         }
       }
     };
@@ -361,6 +348,26 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
               }}
             >
               +0.5
+            </button>
+            <button
+              id="btn-lyrics-align-mode"
+              type="button"
+              onClick={() => setIsAlignPickMode((v) => !v)}
+              title="Klik baris yang sedang dinyanyikan agar lirik langsung selaras dengan suara"
+              aria-label="Mode pas-kan baris lirik ke suara"
+              aria-pressed={isAlignPickMode}
+              style={{
+                background: isAlignPickMode ? 'var(--accent-soft)' : 'none',
+                border: 'none',
+                borderRadius: '4px',
+                color: isAlignPickMode ? 'var(--accent-text)' : 'var(--text-secondary)',
+                fontSize: '11px',
+                fontWeight: 700,
+                padding: '2px 6px',
+                cursor: 'pointer',
+              }}
+            >
+              Pas-kan
             </button>
           </div>
         )}
@@ -609,15 +616,6 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
           <div id="lyrics-loading" role="status" style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--text-secondary)', fontSize: '13px' }}>
             Memuat lirik lagu...
           </div>
-        ) : isAiGenerating ? (
-          <div id="lyrics-ai-generating" role="status" style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--text-secondary)', fontSize: '13px', lineHeight: 1.6 }}>
-            <div style={{ fontWeight: 700, color: 'var(--accent-text)', marginBottom: '6px' }}>
-              Membuat lirik dengan AI Whisper…
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              Mentranskripsi vokal lagu secara lokal (±15–30 detik) dan menyimpannya ke database.
-            </div>
-          </div>
         ) : errorMsg ? (
           <div
             id="lyrics-error"
@@ -672,8 +670,118 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
               </button>
             </div>
           </div>
+        ) : isTapSyncOpen ? (
+          <div id="lyrics-tap-sync-view" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              Putar lagu, lalu tekan tombol <strong>Ketuk Baris Ini</strong> tepat saat penyanyi mulai menyanyikan baris di bawah:
+            </div>
+            <div
+              style={{
+                padding: '16px',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-strong)',
+              }}
+            >
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px' }} className="musick-tabular">
+                Baris {Math.min(tapTimesMs.length + 1, tapLines.length)} dari {tapLines.length}
+              </div>
+              <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.45 }}>
+                {tapLines[tapTimesMs.length] || 'Semua baris sudah diberi waktu!'}
+              </div>
+              {tapLines[tapTimesMs.length + 1] && (
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '8px' }}>
+                  Berikutnya: {tapLines[tapTimesMs.length + 1]}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="musick-btn-primary"
+                style={{ flex: 1, minHeight: '42px', fontSize: '13px' }}
+                disabled={tapTimesMs.length >= tapLines.length}
+                onClick={() => {
+                  const audioEl = document.querySelector('audio');
+                  const nowMs = Math.round(
+                    (audioEl && Number.isFinite(audioEl.currentTime) ? audioEl.currentTime : positionSec) * 1000
+                  );
+                  setTapTimesMs((prev) => [...prev, nowMs]);
+                }}
+              >
+                Ketuk Baris Ini
+              </button>
+              <button
+                type="button"
+                className="musick-btn-secondary"
+                style={{ minHeight: '42px', fontSize: '12px' }}
+                disabled={tapTimesMs.length === 0}
+                onClick={() => setTapTimesMs((prev) => prev.slice(0, -1))}
+              >
+                Mundur 1
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', marginTop: '4px' }}>
+              <button
+                type="button"
+                className="musick-btn-secondary"
+                style={{ minHeight: '34px', fontSize: '12px' }}
+                onClick={() => setIsTapSyncOpen(false)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="musick-btn-primary"
+                style={{ minHeight: '34px', fontSize: '12.5px', padding: '0 16px' }}
+                disabled={tapTimesMs.length === 0}
+                onClick={() => {
+                  const syncedLines: LyricsLine[] = tapTimesMs.map((startMs, i) => {
+                    const nextStart = tapTimesMs[i + 1];
+                    return {
+                      text: tapLines[i],
+                      startMs,
+                      endMs: nextStart ? Math.max(startMs + 400, nextStart) : startMs + 4000,
+                    };
+                  });
+                  const syncedResult: LyricsResult = {
+                    available: true,
+                    hasTimestamps: true,
+                    lines: syncedLines,
+                    text: syncedLines.map((l) => l.text).join('\n'),
+                    source: `${lyrics?.source || 'Lokal'} (Disinkronkan)`,
+                  };
+                  const sourceId = currentTrack.sourceId || currentTrack.id;
+                  window.musicApi?.dbSaveCustomLyrics?.(sourceId, syncedResult, 0).catch(() => {});
+                  setSyncOffsetMs(0);
+                  setLyrics(syncedResult);
+                  setIsCustomActive(true);
+                  setIsTapSyncOpen(false);
+                }}
+              >
+                Simpan Sinkronisasi ({tapTimesMs.length} baris)
+              </button>
+            </div>
+          </div>
         ) : lyrics.hasTimestamps ? (
           <div id="lyrics-synced-list" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {isAlignPickMode && (
+              <div
+                role="status"
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent-text)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                Klik baris lirik yang sedang dinyanyikan sekarang untuk menyelaraskan waktu secara instan.
+              </div>
+            )}
             {lyrics.lines.map((line, idx) => {
               const isActive = idx === activeIndex;
               const isPast = activeIndex >= 0 && idx < activeIndex;
@@ -686,7 +794,22 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
                   key={`${line.startMs}-${idx}`}
                   ref={isActive ? activeLineRef : null}
                   type="button"
-                  onClick={() => seek(line.startMs / 1000)}
+                  onClick={() => {
+                    if (isAlignPickMode) {
+                      const audioEl = document.querySelector('audio');
+                      const nowMs = Math.round(
+                        (audioEl && Number.isFinite(audioEl.currentTime) ? audioEl.currentTime : positionSec) * 1000
+                      );
+                      const nextOffset = Math.round(line.startMs - nowMs - DEFAULT_VOCAL_LEAD_MS);
+                      setSyncOffsetMs(nextOffset);
+                      setIsAlignPickMode(false);
+                      if (currentTrack) {
+                        window.musicApi?.dbSaveLyricsOffset?.(currentTrack.sourceId || currentTrack.id, nextOffset).catch(() => {});
+                      }
+                      return;
+                    }
+                    seek(line.startMs / 1000);
+                  }}
                   style={{
                     fontFamily: 'var(--font-display)',
                     textAlign: 'left',
@@ -724,19 +847,54 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
             })}
           </div>
         ) : (
-          <div
-            id="lyrics-static-text"
-            style={{
-              fontFamily: 'var(--font-display)',
-              whiteSpace: 'pre-wrap',
-              fontSize: '16.5px',
-              fontWeight: 500,
-              letterSpacing: '-0.005em',
-              lineHeight: 1.85,
-              color: 'var(--text-primary)',
-            }}
-          >
-            {lyrics.text}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
+                fontSize: '12px',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span>Lirik ini belum punya penanda waktu.</span>
+              <button
+                id="btn-start-tap-sync"
+                type="button"
+                className="musick-btn-secondary"
+                style={{ minHeight: '30px', padding: '0 10px', fontSize: '11.5px', flexShrink: 0 }}
+                onClick={() => {
+                  const linesList = lyrics.text
+                    .split(/\r?\n/)
+                    .map((l) => l.trim())
+                    .filter(Boolean);
+                  setTapLines(linesList);
+                  setTapTimesMs([]);
+                  setIsTapSyncOpen(true);
+                }}
+              >
+                Ketuk untuk Sinkronkan
+              </button>
+            </div>
+            <div
+              id="lyrics-static-text"
+              style={{
+                fontFamily: 'var(--font-display)',
+                whiteSpace: 'pre-wrap',
+                fontSize: '16.5px',
+                fontWeight: 500,
+                letterSpacing: '-0.005em',
+                lineHeight: 1.85,
+                color: 'var(--text-primary)',
+              }}
+            >
+              {lyrics.text}
+            </div>
           </div>
         )}
 

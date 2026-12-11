@@ -894,6 +894,31 @@ def handle_lyrics(params):
         if static_fallback is None:
             static_fallback = yt_cap_res
 
+    # Lapis 5: Jika masih belum ada lirik, cari video lirik YouTube yang cocok judul & artisnya
+    if static_fallback is None and title:
+        try:
+            clean_t = _clean_title_for_lyrics(title)
+            clean_a = artist.split(',')[0].strip() if artist else ''
+            q_lirik = f"{clean_t} {clean_a} lirik".strip()
+            throttle_request()
+            vids = client.search(q_lirik, filter='videos') or []
+            for v in vids[:2]:
+                vid = v.get('videoId')
+                if not vid or vid == source_id:
+                    continue
+                v_title = _clean_title_for_lyrics(v.get('title') or '')
+                v_artist = ', '.join(a.get('name', '') for a in (v.get('artists') or []) if a.get('name'))
+                if not _is_lyrics_metadata_match(v_title, v_artist, clean_t, clean_a):
+                    continue
+                lv_res = _fetch_youtube_caption_or_desc_lyrics(vid)
+                if lv_res:
+                    if lv_res.get('hasTimestamps'):
+                        return lv_res
+                    static_fallback = lv_res
+                    break
+        except Exception:
+            pass
+
     if static_fallback is not None:
         return static_fallback
 
