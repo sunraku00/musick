@@ -82,7 +82,7 @@ export interface MusicApi {
   getTrack(sourceId: string): Promise<Track>;
   getArtist(sourceId: string): Promise<Artist>;
   getAlbum(sourceId: string): Promise<Album>;
-  getLyrics(sourceId: string, title?: string, artist?: string): Promise<LyricsResult>;
+  getLyrics(sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult>;
   resolveStream(sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo>;
   prefetchStream?(sourceId: string): Promise<StreamInfo | null>;
   clearStreamCache?(): Promise<boolean>;

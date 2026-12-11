@@ -124,10 +124,10 @@ export function registerIpcHandlers(
     return sourceManager.getActiveSource().getAlbum(sourceId);
   });
 
-  handleIpc(IPC_CHANNELS.GET_LYRICS, async (sourceId: string, title?: string, artist?: string) => {
+  handleIpc(IPC_CHANNELS.GET_LYRICS, async (sourceId: string, title?: string, artist?: string, durationSec?: number) => {
     const active = sourceManager.getActiveSource();
     if (active && 'getLyrics' in active && typeof (active as any).getLyrics === 'function') {
-      return (active as any).getLyrics(sourceId, title, artist);
+      return (active as any).getLyrics(sourceId, title, artist, durationSec);
     }
     return { available: false, hasTimestamps: false, lines: [], text: '', source: null };
   });

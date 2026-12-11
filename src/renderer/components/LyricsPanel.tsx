@@ -3,6 +3,9 @@ import type { LyricsLine, LyricsResult } from '../../shared/types';
 import { usePlayer } from '../contexts/PlayerContext';
 import { CloseIcon, LyricsIcon } from './Icons';
 
+/** Kompensasi buffer audio & serangan vokal (ms) agar lirik tepat menempel pada suara penyanyi */
+export const DEFAULT_VOCAL_LEAD_MS = 180;
+
 export function findActiveLyricIndex(lines: readonly LyricsLine[], positionMs: number): number {
   if (!lines || lines.length === 0) return -1;
   let active = -1;
@@ -25,9 +28,12 @@ export function getActiveWordCount(
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 0;
   if (positionMs <= startMs) return 1;
-  const duration = Math.max(400, endMs - startMs);
-  if (positionMs >= startMs + duration) return words.length;
-  const ratio = (positionMs - startMs) / duration;
+  // Batasi durasi nyanyi per frasa (~350 ms/kata) agar jeda instrumen panjang di akhir baris
+  // tidak membuat sorotan kata merayap lambat di belakang vokal penyanyi.
+  const rawGap = Math.max(400, endMs - startMs);
+  const singDuration = Math.min(rawGap, Math.max(850, words.length * 350));
+  if (positionMs >= startMs + singDuration) return words.length;
+  const ratio = (positionMs - startMs) / singDuration;
   return Math.max(1, Math.min(words.length, Math.ceil(ratio * words.length)));
 }
 
@@ -39,14 +45,43 @@ interface LyricsPanelProps {
 
 export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initialLyrics = null }) => {
   const { state, seek } = usePlayer();
-  const { currentTrack, positionSec } = state;
+  const { currentTrack, positionSec, durationSec, status } = state;
 
   const [lyrics, setLyrics] = useState<LyricsResult | null>(initialLyrics);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [syncOffsetMs, setSyncOffsetMs] = useState(0);
+  const [livePositionMs, setLivePositionMs] = useState<number>(positionSec * 1000);
 
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
+
+  // Sinkronkan livePositionMs saat seek / pergantian lagu
+  useEffect(() => {
+    setLivePositionMs(positionSec * 1000);
+  }, [positionSec, currentTrack?.id]);
+
+  // Reset offset saat ganti lagu
+  useEffect(() => {
+    setSyncOffsetMs(0);
+  }, [currentTrack?.id]);
+
+  // Jam presisi tinggi 60 ms (~16 fps) HANYA saat panel lirik terbuka & audio sedang berputar
+  // Menghilangkan keterlambatan 250-350 ms bawaan event HTML5 timeupdate.
+  useEffect(() => {
+    if (!isOpen || status !== 'playing' || typeof document === 'undefined') return;
+
+    const tick = () => {
+      const audioEl = document.querySelector('audio');
+      if (audioEl && !audioEl.paused && Number.isFinite(audioEl.currentTime)) {
+        setLivePositionMs(audioEl.currentTime * 1000);
+      }
+    };
+
+    tick();
+    const id = window.setInterval(tick, 60);
+    return () => window.clearInterval(id);
+  }, [isOpen, status, currentTrack?.id]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -70,6 +105,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
     let cancelled = false;
     const sourceId = currentTrack.sourceId || currentTrack.id;
     const artistName = currentTrack.artists?.map((a) => a.name).join(', ') || '';
+    const effectiveDur = Math.round(durationSec || currentTrack.durationSec || 0);
     setIsLoading(true);
     setErrorMsg(null);
 
@@ -80,7 +116,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
     }
 
     window.musicApi
-      .getLyrics(sourceId, currentTrack.title, artistName)
+      .getLyrics(sourceId, currentTrack.title, artistName, effectiveDur)
       .then((res) => {
         if (!cancelled) {
           setLyrics(res);
@@ -99,8 +135,9 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
     };
   }, [isOpen, currentTrack?.id, reloadNonce, initialLyrics]);
 
+  const effectiveClockMs = livePositionMs + DEFAULT_VOCAL_LEAD_MS + syncOffsetMs;
   const activeIndex =
-    lyrics?.available && lyrics.hasTimestamps ? findActiveLyricIndex(lyrics.lines, positionSec * 1000) : -1;
+    lyrics?.available && lyrics.hasTimestamps ? findActiveLyricIndex(lyrics.lines, effectiveClockMs) : -1;
 
   useEffect(() => {
     if (activeIndex >= 0 && activeLineRef.current && typeof activeLineRef.current.scrollIntoView === 'function') {
@@ -109,6 +146,8 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
   }, [activeIndex]);
 
   if (!isOpen) return null;
+
+  const offsetSecLabel = `${syncOffsetMs >= 0 ? '+' : ''}${(syncOffsetMs / 1000).toFixed(1)}d`;
 
   return (
     <aside
@@ -119,7 +158,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
         position: 'fixed',
         top: 0,
         right: 0,
-        width: '380px',
+        width: '390px',
         maxWidth: '90vw',
         height: 'calc(100vh - 86px)',
         backgroundColor: 'var(--bg-surface)',
@@ -138,10 +177,10 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '12px',
+          gap: '10px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
           <span style={{ color: 'var(--accent-text)', display: 'inline-flex', flexShrink: 0 }}>
             <LyricsIcon size={17} />
           </span>
@@ -165,6 +204,78 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
           </div>
         </div>
 
+        {lyrics?.available && lyrics.hasTimestamps && (
+          <div
+            aria-label="Penyesuaian waktu lirik"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '2px',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '2px 4px',
+              flexShrink: 0,
+            }}
+          >
+            <button
+              id="btn-lyrics-offset-minus"
+              type="button"
+              onClick={() => setSyncOffsetMs((v) => v - 500)}
+              title="Perlambat lirik 0,5 detik"
+              aria-label="Perlambat lirik 0,5 detik"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--text-secondary)',
+                fontSize: '11px',
+                fontWeight: 700,
+                padding: '2px 6px',
+                cursor: 'pointer',
+              }}
+            >
+              -0.5
+            </button>
+            <button
+              id="btn-lyrics-offset-reset"
+              type="button"
+              onClick={() => setSyncOffsetMs(0)}
+              title="Reset sinkronisasi waktu lirik"
+              aria-label={`Sinkronisasi lirik ${offsetSecLabel}, klik untuk reset`}
+              className="musick-tabular"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: syncOffsetMs !== 0 ? 'var(--accent-text)' : 'var(--text-muted)',
+                fontSize: '11px',
+                fontWeight: 600,
+                padding: '2px 4px',
+                cursor: 'pointer',
+              }}
+            >
+              {offsetSecLabel}
+            </button>
+            <button
+              id="btn-lyrics-offset-plus"
+              type="button"
+              onClick={() => setSyncOffsetMs((v) => v + 500)}
+              title="Percepat lirik 0,5 detik"
+              aria-label="Percepat lirik 0,5 detik"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--text-secondary)',
+                fontSize: '11px',
+                fontWeight: 700,
+                padding: '2px 6px',
+                cursor: 'pointer',
+              }}
+            >
+              +0.5
+            </button>
+          </div>
+        )}
+
         <button
           id="btn-close-lyrics"
           type="button"
@@ -177,7 +288,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
       </div>
 
       {/* Body */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '20px' }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '22px 22px 40px' }}>
         {!currentTrack ? (
           <div id="lyrics-empty-track" style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--text-muted)', fontSize: '13px' }}>
             Putar lagu terlebih dahulu untuk melihat liriknya.
@@ -217,12 +328,13 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
             Lirik tidak tersedia untuk lagu ini.
           </div>
         ) : lyrics.hasTimestamps ? (
-          <div id="lyrics-synced-list" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div id="lyrics-synced-list" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {lyrics.lines.map((line, idx) => {
               const isActive = idx === activeIndex;
+              const isPast = activeIndex >= 0 && idx < activeIndex;
               const words = (line.text || '...').split(/\s+/).filter(Boolean);
               const activeWords = isActive
-                ? getActiveWordCount(line.text || '...', line.startMs, line.endMs, positionSec * 1000)
+                ? getActiveWordCount(line.text || '...', line.startMs, line.endMs, effectiveClockMs)
                 : 0;
               return (
                 <button
@@ -231,17 +343,20 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
                   type="button"
                   onClick={() => seek(line.startMs / 1000)}
                   style={{
+                    fontFamily: 'var(--font-display)',
                     textAlign: 'left',
                     background: 'transparent',
                     border: 'none',
                     borderRadius: 'var(--radius-sm)',
                     padding: '4px 2px',
                     color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
-                    fontSize: isActive ? '19px' : '16px',
+                    opacity: isActive ? 1 : isPast ? 0.65 : 0.85,
+                    fontSize: isActive ? '20px' : '16px',
                     fontWeight: isActive ? 700 : 500,
-                    lineHeight: 1.5,
+                    letterSpacing: '-0.01em',
+                    lineHeight: 1.55,
                     cursor: 'pointer',
-                    transition: 'font-size 0.16s ease, color 0.16s ease',
+                    transition: 'font-size 0.14s ease, color 0.14s ease, opacity 0.14s ease',
                   }}
                 >
                   {isActive
@@ -251,7 +366,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
                           style={{
                             color: wIdx < activeWords ? 'var(--text-primary)' : 'var(--text-muted)',
                             fontWeight: wIdx < activeWords ? 700 : 500,
-                            transition: 'color 0.12s ease',
+                            transition: 'color 0.08s ease',
                           }}
                         >
                           {word}
@@ -267,9 +382,11 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
           <div
             id="lyrics-static-text"
             style={{
+              fontFamily: 'var(--font-display)',
               whiteSpace: 'pre-wrap',
-              fontSize: '16px',
+              fontSize: '16.5px',
               fontWeight: 500,
+              letterSpacing: '-0.005em',
               lineHeight: 1.85,
               color: 'var(--text-primary)',
             }}
@@ -289,7 +406,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
               color: 'var(--text-muted)',
             }}
           >
-            Sumber: {lyrics.source}
+            Sumber: {String(lyrics.source).replace(/^Source:\s*/i, '')}
           </div>
         )}
       </div>

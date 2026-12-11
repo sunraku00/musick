@@ -49,11 +49,13 @@ describe('Fitur Lirik (LyricsPanel & findActiveLyricIndex)', () => {
     expect(findActiveLyricIndex([], 5000)).toBe(-1);
   });
 
-  it('getActiveWordCount menerangi kata secara bertahap mengikuti progres waktu baris', () => {
-    const text = 'Masih saja kuteringat kata';
-    expect(getActiveWordCount(text, 5000, 9000, 5000)).toBe(1);
-    expect(getActiveWordCount(text, 5000, 9000, 7000)).toBe(2);
-    expect(getActiveWordCount(text, 5000, 9000, 9000)).toBe(4);
+  it('getActiveWordCount menerangi kata sesuai tempo nyanyi alami dan tidak merayap lambat saat ada jeda instrumen panjang', () => {
+    const text = 'I know a place';
+    // Baris 4 kata tetapi jarak ke baris berikutnya 9,66 detik (ada jeda gitar ~8 detik)
+    expect(getActiveWordCount(text, 44670, 54330, 44670)).toBe(1);
+    expect(getActiveWordCount(text, 44670, 54330, 45370)).toBe(2);
+    // Dalam 1,5 detik seluruh 4 kata sudah menyala penuh tanpa menunggu detik ke-54
+    expect(getActiveWordCount(text, 44670, 54330, 46200)).toBe(4);
   });
 
   it('merender pesan tidak tersedia bila available === false', () => {
@@ -106,7 +108,7 @@ describe('Fitur Lirik (LyricsPanel & findActiveLyricIndex)', () => {
       />
     );
     expect(html).toContain('id="lyrics-synced-list"');
-    expect(html).toContain('font-size:19px');
+    expect(html).toContain('font-size:20px');
     expect(html).toContain('Baris </span>');
     expect(html).toContain('kedua </span>');
     expect(html).toContain('aktif</span>');

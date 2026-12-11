@@ -91,13 +91,13 @@ export class YtMusicSource implements MusicSource {
     return album;
   }
 
-  async getLyrics(sourceId: string, title?: string, artist?: string): Promise<LyricsResult> {
+  async getLyrics(sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult> {
     if (!sourceId) {
       return { available: false, hasTimestamps: false, lines: [], text: '', source: null };
     }
     await this.throttle();
     const cleanId = sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
-    return this.bridge.getLyrics(cleanId, title, artist);
+    return this.bridge.getLyrics(cleanId, title, artist, durationSec);
   }
 
   private static readonly MAX_STREAM_CACHE_ENTRIES = 50;

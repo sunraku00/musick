@@ -620,47 +620,68 @@ def parse_lrc_lines(lrc_text):
     return lines
 
 
-def _fetch_lrclib_lyrics(title, artist):
+def _fetch_lrclib_lyrics(title, artist, duration_sec=0):
     if not title:
         return None
     clean_t = _clean_title_for_lyrics(title)
     clean_a = (artist or '').split(',')[0].strip()
 
-    urls = []
+    urls = [
+        'https://lrclib.net/api/search?' + urllib.parse.urlencode({'q': f'{clean_t} {clean_a}'.strip()}),
+    ]
     if clean_a:
-        urls.append('https://lrclib.net/api/get?' + urllib.parse.urlencode({'track_name': clean_t, 'artist_name': clean_a}))
-    urls.append('https://lrclib.net/api/search?' + urllib.parse.urlencode({'q': f'{clean_t} {clean_a}'.strip()}))
+        get_params = {'track_name': clean_t, 'artist_name': clean_a}
+        if duration_sec and duration_sec > 0:
+            get_params['duration'] = int(duration_sec)
+        urls.insert(0, 'https://lrclib.net/api/get?' + urllib.parse.urlencode(get_params))
 
+    candidates = []
     for url in urls:
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'Musick/0.2.18'})
+            req = urllib.request.Request(url, headers={'User-Agent': 'Musick/0.2.21'})
             with urllib.request.urlopen(req, timeout=4.5) as resp:
                 payload = json.loads(resp.read().decode('utf-8'))
-            item = payload[0] if isinstance(payload, list) and payload else (payload if isinstance(payload, dict) else None)
-            if not item:
-                continue
-            synced = item.get('syncedLyrics')
-            plain = item.get('plainLyrics')
-            if synced:
-                lines = parse_lrc_lines(synced)
-                if lines:
-                    return {
-                        'available': True,
-                        'hasTimestamps': True,
-                        'lines': lines,
-                        'text': '\n'.join(l['text'] for l in lines if l['text']),
-                        'source': 'LRCLIB',
-                    }
-            if plain and str(plain).strip():
-                return {
-                    'available': True,
-                    'hasTimestamps': False,
-                    'lines': [],
-                    'text': str(plain).strip(),
-                    'source': 'LRCLIB',
-                }
+            items = payload if isinstance(payload, list) else ([payload] if isinstance(payload, dict) else [])
+            for it in items:
+                if isinstance(it, dict) and (it.get('syncedLyrics') or it.get('plainLyrics')):
+                    candidates.append(it)
+            if candidates and any(c.get('syncedLyrics') for c in candidates):
+                break
         except Exception:
             continue
+
+    if not candidates:
+        return None
+
+    # Urutkan kandidat: utamakan yang punya syncedLyrics, lalu yang durasinya paling dekat dengan lagu yang sedang diputar
+    def score_cand(it):
+        has_sync = 0 if it.get('syncedLyrics') else 1
+        it_dur = float(it.get('duration') or 0)
+        dur_diff = abs(it_dur - float(duration_sec)) if (duration_sec and duration_sec > 0 and it_dur > 0) else 0.0
+        return (has_sync, dur_diff)
+
+    candidates.sort(key=score_cand)
+    best = candidates[0]
+    synced = best.get('syncedLyrics')
+    plain = best.get('plainLyrics')
+    if synced:
+        lines = parse_lrc_lines(synced)
+        if lines:
+            return {
+                'available': True,
+                'hasTimestamps': True,
+                'lines': lines,
+                'text': '\n'.join(l['text'] for l in lines if l['text']),
+                'source': 'LRCLIB',
+            }
+    if plain and str(plain).strip():
+        return {
+            'available': True,
+            'hasTimestamps': False,
+            'lines': [],
+            'text': str(plain).strip(),
+            'source': 'LRCLIB',
+        }
     return None
 
 
@@ -668,6 +689,7 @@ def handle_lyrics(params):
     source_id = params.get('sourceId', '').strip()
     title = str(params.get('title') or '').strip()
     artist = str(params.get('artist') or '').strip()
+    duration_sec = int(params.get('durationSec') or 0)
     if not source_id:
         raise ValueError('Parameter sourceId diperlukan')
     if ':' in source_id:
@@ -715,9 +737,9 @@ def handle_lyrics(params):
         except Exception:
             pass
 
-    # Lapis 3: Fallback ke API publik LRCLIB — utamakan jika punya lirik bertimestamp (syncedLyrics)
+    # Lapis 3: Fallback ke API publik LRCLIB — utamakan jika punya lirik bertimestamp yang cocok durasinya
     if title:
-        lr_res = _fetch_lrclib_lyrics(title, artist)
+        lr_res = _fetch_lrclib_lyrics(title, artist, duration_sec)
         if lr_res:
             if lr_res.get('hasTimestamps'):
                 return lr_res

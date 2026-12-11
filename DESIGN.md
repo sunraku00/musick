@@ -47,7 +47,7 @@ Maksimal 2 warna inti netral + 1 aksen utama (limau) + warna semantik khusus sta
 | `--slider-track` | `#8C887C` | Jalur slider progres & volume | **3.54:1** di `#FFFFFF` (PASS WCAG 1.4.11 >= 3:1) |
 
 ## 3. Typography & Radius (R-06, R-11)
-- **Font:** `"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif` (zero network font fetch, sesuai prinsip privasi lokal & ringan).
+- **Font:** `"Plus Jakarta Sans"` (Variable `.woff2` 27 KB, lisensi terbuka SIL OFL 1.1, dibundel lokal di dalam aplikasi — 0 permintaan jaringan saat runtime, sesuai CSP `font-src 'self'`), dengan fallback `"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif`. Proporsi geometris-humanis yang hangat dan luwes menghilangkan kesan kaku font utilitas Windows.
 - **Angka waktu/indeks:** `font-variant-numeric: tabular-nums` agar kolom durasi dan nomor urut sejajar rapi tanpa huruf monospace dekoratif.
 - **Skala Radius (terukur, bukan pil di semua elemen):**
   - `6px`: baris trek, sampul kecil, item daftar.

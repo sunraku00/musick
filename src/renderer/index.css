@@ -1,3 +1,12 @@
+/* Local Bundled Font — Plus Jakarta Sans Variable (SIL OFL 1.1, 27 KB, CSP 'self') */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("./assets/fonts/PlusJakartaSans-Variable.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* Musick Design Tokens — Verified WCAG AA (DESIGN.md) */
 :root,
 :root[data-theme="dark"] {
@@ -25,8 +34,8 @@
   --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.62);
   --shadow-panel: -8px 0 28px rgba(0, 0, 0, 0.55);
   --slider-track: #6e6e65;
-  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-ui: "Plus Jakarta Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;

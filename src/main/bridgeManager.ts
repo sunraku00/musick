@@ -479,8 +479,8 @@ export class BridgeManager {
     return this.call<Album>('album', { sourceId });
   }
 
-  async getLyrics(sourceId: string, title?: string, artist?: string): Promise<LyricsResult> {
-    return this.call<LyricsResult>('lyrics', { sourceId, title, artist }, 18000);
+  async getLyrics(sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult> {
+    return this.call<LyricsResult>('lyrics', { sourceId, title, artist, durationSec }, 18000);
   }
 
   async resolveStream(sourceId: string): Promise<StreamInfo> {
