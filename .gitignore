@@ -14,7 +14,6 @@ dist-ssr
 release
 !release/SHA256.txt
 python-3.12.8-embed/
-whisper-bin/
 python-embed.zip
 *.exe
 __pycache__

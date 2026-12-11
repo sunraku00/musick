@@ -49,7 +49,6 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
 
   const [lyrics, setLyrics] = useState<LyricsResult | null>(initialLyrics);
   const [isLoading, setIsLoading] = useState(false);
-  const [isAiGenerating, setIsAiGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [syncOffsetMs, setSyncOffsetMs] = useState(0);
@@ -108,7 +107,6 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
     const artistName = currentTrack.artists?.map((a) => a.name).join(', ') || '';
     const effectiveDur = Math.round(durationSec || currentTrack.durationSec || 0);
     setIsLoading(true);
-    setIsAiGenerating(false);
     setLyrics(null);
     setErrorMsg(null);
 
@@ -120,38 +118,16 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
 
     window.musicApi
       .getLyrics(sourceId, currentTrack.title, artistName, effectiveDur)
-      .then(async (res) => {
-        if (cancelled) return;
-        if (res.available) {
+      .then((res) => {
+        if (!cancelled) {
           setLyrics(res);
           setIsLoading(false);
-          return;
         }
-        if (typeof window.musicApi?.generateAiLyrics === 'function') {
-          setIsLoading(false);
-          setIsAiGenerating(true);
-          try {
-            const aiRes = await window.musicApi.generateAiLyrics(sourceId);
-            if (!cancelled) {
-              setLyrics(aiRes);
-              setIsAiGenerating(false);
-            }
-          } catch (aiErr: unknown) {
-            if (!cancelled) {
-              setIsAiGenerating(false);
-              setErrorMsg(aiErr instanceof Error ? aiErr.message : 'Gagal membuat lirik dengan AI.');
-            }
-          }
-          return;
-        }
-        setLyrics(res);
-        setIsLoading(false);
       })
       .catch((err) => {
         if (!cancelled) {
           setErrorMsg(err?.message || 'Gagal memuat lirik lagu.');
           setIsLoading(false);
-          setIsAiGenerating(false);
         }
       });
 
@@ -321,15 +297,6 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({ isOpen, onClose, initi
         ) : isLoading ? (
           <div id="lyrics-loading" role="status" style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--text-secondary)', fontSize: '13px' }}>
             Memuat lirik lagu...
-          </div>
-        ) : isAiGenerating ? (
-          <div id="lyrics-ai-generating" role="status" style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--text-secondary)', fontSize: '13px', lineHeight: 1.6 }}>
-            <div style={{ fontWeight: 700, color: 'var(--accent)', marginBottom: '6px' }}>
-              Membuat lirik dengan AI Whisper…
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              Mentranskripsi vokal lagu secara lokal (±15–30 detik).
-            </div>
           </div>
         ) : errorMsg ? (
           <div
