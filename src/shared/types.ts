@@ -105,3 +105,14 @@ export interface LyricsResult {
   readonly text: string;
   readonly source: string | null;
 }
+
+export interface FloatingLyricsPayload {
+  readonly visible: boolean;
+  readonly title: string;
+  readonly artist: string;
+  readonly currentLine: string;
+  readonly nextLine: string;
+  readonly activeWords: number;
+  readonly totalWords: number;
+  readonly theme: 'dark' | 'light';
+}

@@ -1,4 +1,4 @@
-import type { Album, Artist, LyricsResult, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from './types';
+import type { Album, Artist, FloatingLyricsPayload, LyricsResult, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from './types';
 
 export const IPC_CHANNELS = {
   SEARCH: 'music:search',
@@ -41,6 +41,9 @@ export const IPC_CHANNELS = {
   BACKUP_VALIDATE: 'backup:validate',
   BACKUP_RESTORE: 'backup:restore',
   LIBRARY_CHANGED: 'library:changed',
+  OVERLAY_LYRICS_UPDATE: 'overlay:lyrics-update',
+  OVERLAY_LYRICS_DATA: 'overlay:lyrics-data',
+  WINDOW_MINIMIZED_CHANGED: 'app:window-minimized-changed',
 } as const;
 
 export type LibraryChangeEvent =
@@ -120,6 +123,9 @@ export interface MusicApi {
   onLibraryChanged(callback: (event: LibraryChangeEvent) => void): () => void;
   onSuspend(callback: () => void): () => void;
   onResume(callback: () => void): () => void;
+  updateFloatingLyrics?(payload: FloatingLyricsPayload): void;
+  onFloatingLyricsData?(callback: (payload: FloatingLyricsPayload) => void): () => void;
+  onWindowMinimizedChanged?(callback: (isMinimized: boolean) => void): () => void;
 }
 
 declare global {

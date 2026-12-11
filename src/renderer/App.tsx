@@ -1,8 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavigationProvider, useNavigation } from './contexts/NavigationContext';
 import { PlayerProvider, usePlayer } from './contexts/PlayerContext';
 import { LibraryProvider } from './contexts/LibraryContext';
-import { ThemeProvider } from './contexts/ThemeContext';
+import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { Sidebar } from './components/Sidebar';
 import { PlayerBar } from './components/PlayerBar';
 import { HomePage } from './pages/HomePage';
@@ -13,14 +13,136 @@ import { AlbumPage } from './pages/AlbumPage';
 import { LikedSongsPage } from './pages/LikedSongsPage';
 import { PlaylistPage } from './pages/PlaylistPage';
 import { QueuePanel } from './components/QueuePanel';
-import { LyricsPanel } from './components/LyricsPanel';
+import { LyricsPanel, DEFAULT_VOCAL_LEAD_MS, findActiveLyricIndex, getActiveWordCount } from './components/LyricsPanel';
 import { DuplicateQueueModal } from './components/DuplicateQueueModal';
 import { ToastProvider, useToast } from './contexts/ToastContext';
+import type { LyricsResult } from '../shared/types';
 
 const AppContent: React.FC = () => {
   const { currentPage } = useNavigation();
   const { state, togglePlay, seek, setVolume, toggleMute, isQueueOpen, setIsQueueOpen, isLyricsOpen, setIsLyricsOpen } = usePlayer();
   const { toastMessage, toastType } = useToast();
+  const { theme } = useTheme();
+  const [isMinimized, setIsMinimized] = useState(false);
+  const lyricsCacheRef = useRef<Map<string, LyricsResult>>(new Map());
+
+  useEffect(() => {
+    if (!window.musicApi?.onWindowMinimizedChanged) return;
+    return window.musicApi.onWindowMinimizedChanged((minState) => {
+      setIsMinimized(minState);
+    });
+  }, []);
+
+  // Lirik melayang di atas layar saat aplikasi diminimalkan & lagu sedang berputar
+  useEffect(() => {
+    const updateApi = window.musicApi?.updateFloatingLyrics;
+    if (!updateApi) return;
+
+    const hideOverlay = () => {
+      updateApi({
+        visible: false,
+        title: '',
+        artist: '',
+        currentLine: '',
+        nextLine: '',
+        activeWords: 0,
+        totalWords: 0,
+        theme,
+      });
+    };
+
+    const track = state.currentTrack;
+    if (!isMinimized || state.status !== 'playing' || !track) {
+      hideOverlay();
+      return;
+    }
+
+    let cancelled = false;
+    let intervalId: number | null = null;
+    const sourceId = track.sourceId || track.id;
+    const artistName = track.artists?.map((a) => a.name).join(', ') || 'Artis';
+    const durSec = Math.round(state.durationSec || track.durationSec || 0);
+
+    const startSyncLoop = (lyricsRes: LyricsResult) => {
+      if (cancelled) return;
+      if (!lyricsRes.available || !lyricsRes.hasTimestamps || lyricsRes.lines.length === 0) {
+        // Fallback: tampilkan baris pertama lirik statis atau info lagu jika tidak bertimestamp
+        const firstNonEmpty =
+          lyricsRes.available && lyricsRes.text
+            ? lyricsRes.text.split(/\r?\n/).find((l) => l.trim().length > 0) || track.title
+            : track.title;
+        updateApi({
+          visible: true,
+          title: track.title,
+          artist: artistName,
+          currentLine: firstNonEmpty,
+          nextLine: '',
+          activeWords: 0,
+          totalWords: 0,
+          theme,
+        });
+        return;
+      }
+
+      const pushTick = () => {
+        const audioEl = document.querySelector('audio');
+        const posMs =
+          audioEl && Number.isFinite(audioEl.currentTime)
+            ? audioEl.currentTime * 1000
+            : state.positionSec * 1000;
+        const effectiveMs = posMs + DEFAULT_VOCAL_LEAD_MS;
+        const idx = findActiveLyricIndex(lyricsRes.lines, effectiveMs);
+        const lineObj = idx >= 0 ? lyricsRes.lines[idx] : lyricsRes.lines[0];
+        const nextObj = idx >= 0 && idx + 1 < lyricsRes.lines.length ? lyricsRes.lines[idx + 1] : null;
+        const lineText = lineObj?.text || '...';
+        const words = lineText.trim().split(/\s+/).filter(Boolean);
+        const activeWords =
+          idx >= 0 && lineObj
+            ? getActiveWordCount(lineText, lineObj.startMs, lineObj.endMs, effectiveMs)
+            : 0;
+
+        updateApi({
+          visible: true,
+          title: track.title,
+          artist: artistName,
+          currentLine: lineText,
+          nextLine: nextObj?.text || '',
+          activeWords,
+          totalWords: words.length,
+          theme,
+        });
+      };
+
+      pushTick();
+      intervalId = window.setInterval(pushTick, 80);
+    };
+
+    const cached = lyricsCacheRef.current.get(track.id);
+    if (cached) {
+      startSyncLoop(cached);
+    } else if (window.musicApi?.getLyrics) {
+      window.musicApi
+        .getLyrics(sourceId, track.title, artistName, durSec)
+        .then((res) => {
+          if (!cancelled && res) {
+            if (lyricsCacheRef.current.size >= 30) {
+              const firstKey = lyricsCacheRef.current.keys().next().value;
+              if (firstKey) lyricsCacheRef.current.delete(firstKey);
+            }
+            lyricsCacheRef.current.set(track.id, res);
+            startSyncLoop(res);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) hideOverlay();
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      if (intervalId !== null) window.clearInterval(intervalId);
+    };
+  }, [isMinimized, state.status, state.currentTrack?.id, theme]);
 
   // Aksesibilitas Keyboard Global (PRD F2)
   useEffect(() => {

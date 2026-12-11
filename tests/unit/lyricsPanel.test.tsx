@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import { LyricsPanel, findActiveLyricIndex, getActiveWordCount } from '../../src/renderer/components/LyricsPanel';
+import { FloatingLyricsOverlay } from '../../src/renderer/components/FloatingLyricsOverlay';
 import type { LyricsLine, Track } from '../../src/shared/types';
 
 const mockTrack: Track = {
@@ -113,5 +114,44 @@ describe('Fitur Lirik (LyricsPanel & findActiveLyricIndex)', () => {
     expect(html).toContain('kedua </span>');
     expect(html).toContain('aktif</span>');
     expect(html).toContain('Sumber: Musixmatch');
+  });
+
+  it('FloatingLyricsOverlay tidak merender apa pun saat visible === false dan merender lirik + baris berikutnya saat visible === true', () => {
+    const hiddenHtml = renderToStaticMarkup(
+      <FloatingLyricsOverlay
+        initialPayload={{
+          visible: false,
+          title: 'About You',
+          artist: 'The 1975',
+          currentLine: 'I know a place',
+          nextLine: '',
+          activeWords: 2,
+          totalWords: 4,
+          theme: 'dark',
+        }}
+      />
+    );
+    expect(hiddenHtml).toBe('');
+
+    const visibleHtml = renderToStaticMarkup(
+      <FloatingLyricsOverlay
+        initialPayload={{
+          visible: true,
+          title: 'About You',
+          artist: 'The 1975',
+          currentLine: 'I know a place',
+          nextLine: "It's somewhere I go",
+          activeWords: 2,
+          totalWords: 4,
+          theme: 'dark',
+        }}
+      />
+    );
+    expect(visibleHtml).toContain('id="floating-lyrics-overlay"');
+    expect(visibleHtml).toContain('pointer-events:none');
+    expect(visibleHtml).toContain('About You · The 1975');
+    expect(visibleHtml).toContain('I </span>');
+    expect(visibleHtml).toContain('know </span>');
+    expect(visibleHtml).toContain('It&#x27;s somewhere I go');
   });
 });

@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { MusicSourceError, type MusicSourceErrorPayload } from '../shared/errors';
 import { IPC_CHANNELS, type AppInfo, type ClearHistoryResult, type LibraryChangeEvent, type MusicApi, type PowerBlockerStatus, type SavedPlayback } from '../shared/ipc';
-import type { Album, Artist, LyricsResult, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from '../shared/types';
+import type { Album, Artist, FloatingLyricsPayload, LyricsResult, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from '../shared/types';
 
 interface IpcResult<T> {
   success: boolean;
@@ -161,6 +161,19 @@ const api: MusicApi = {
     const handler = () => callback();
     ipcRenderer.on('power:resume', handler);
     return () => ipcRenderer.removeListener('power:resume', handler);
+  },
+  updateFloatingLyrics: (payload: FloatingLyricsPayload): void => {
+    ipcRenderer.send(IPC_CHANNELS.OVERLAY_LYRICS_UPDATE, payload);
+  },
+  onFloatingLyricsData: (callback: (payload: FloatingLyricsPayload) => void): (() => void) => {
+    const handler = (_e: unknown, payload: FloatingLyricsPayload) => callback(payload);
+    ipcRenderer.on(IPC_CHANNELS.OVERLAY_LYRICS_DATA, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.OVERLAY_LYRICS_DATA, handler);
+  },
+  onWindowMinimizedChanged: (callback: (isMinimized: boolean) => void): (() => void) => {
+    const handler = (_e: unknown, isMinimized: boolean) => callback(isMinimized);
+    ipcRenderer.on(IPC_CHANNELS.WINDOW_MINIMIZED_CHANGED, handler);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_MINIMIZED_CHANGED, handler);
   },
 };
 
