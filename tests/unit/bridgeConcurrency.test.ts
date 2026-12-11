@@ -88,4 +88,45 @@ describe('BridgeManager Non-Blocking Prefetch Concurrency (Langkah 1)', () => {
     const prefRes = await prefetchPromise;
     expect(prefRes.url).toContain('pref1234567');
   });
+
+  it('flag tunggal MUSICK_DISABLE_PREFETCH=1 menolak prefetchStream tanpa mengirim RPC', async () => {
+    const prev = process.env.MUSICK_DISABLE_PREFETCH;
+    process.env.MUSICK_DISABLE_PREFETCH = '1';
+    try {
+      manager = new BridgeManager({ idleTimeoutMs: 60000 });
+      await expect(manager.prefetchStream('pref1234567')).rejects.toThrow(/MUSICK_DISABLE_PREFETCH/);
+      expect(manager.isRunning()).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env.MUSICK_DISABLE_PREFETCH;
+      else process.env.MUSICK_DISABLE_PREFETCH = prev;
+    }
+  });
+
+  it('throttle_request bersama di bridge_rpc.py menjaga jarak >= 240 ms antar-thread foreground dan prefetch', async () => {
+    const { execFileSync } = await import('child_process');
+    const pythonExe = path.resolve(__dirname, '../../python-3.12.8-embed/python.exe');
+    const bridgeDir = path.resolve(__dirname, '../../bridge');
+    const pyCode = `
+import sys, threading, json
+sys.path.insert(0, ${JSON.stringify(bridgeDir)})
+import bridge_rpc
+ts = []
+lock = threading.Lock()
+def worker():
+    t = bridge_rpc.throttle_request()
+    with lock:
+        ts.append(t)
+threads = [threading.Thread(target=worker) for _ in range(3)]
+for th in threads: th.start()
+for th in threads: th.join()
+ts.sort()
+print(json.dumps({"ts": ts, "diffs": [round(ts[i+1]-ts[i], 2) for i in range(len(ts)-1)]}))
+`;
+    const out = execFileSync(pythonExe, ['-c', pyCode], { encoding: 'utf-8', timeout: 15000 }).trim();
+    const parsed = JSON.parse(out);
+    expect(parsed.diffs).toHaveLength(2);
+    for (const d of parsed.diffs) {
+      expect(d).toBeGreaterThanOrEqual(235);
+    }
+  });
 });

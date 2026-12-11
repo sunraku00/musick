@@ -81,12 +81,11 @@ async def cdp_eval(ws, expr, req_id):
 
 async def main():
     print("=== VERIFIKASI M2.1 & PENGUKURAN MEMORI v0.2.0 ===")
-    subprocess.run(["powershell", "-Command", f"Get-Process -Name Musick -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Get-Process -Name python -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {os.getpid()} }} | Stop-Process -Force -ErrorAction SilentlyContinue"], capture_output=True)
-    time.sleep(1)
-
+    # Profil terisolasi saja; dilarang mematikan proses lain berdasarkan nama
     env = os.environ.copy()
     env["MUSICK_TEST_HARNESS"] = "1"
-    proc = subprocess.Popen([TARGET_EXE, f"--remote-debugging-port={PORT}"], env=env)
+    env["MUSICK_USER_DATA"] = ISOLATED_USER_DATA
+    proc = subprocess.Popen([TARGET_EXE, f"--remote-debugging-port={PORT}", f"--user-data-dir={ISOLATED_USER_DATA}"], env=env)
 
     target_ws_url = None
     for _ in range(30):

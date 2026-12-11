@@ -17,6 +17,7 @@ CATALOG_FILE = "scripts/verified_songs_50.json"
 async def main():
     parser = argparse.ArgumentParser(description="Uji integrasi pemicu prefetch di PlayerContext via CDP")
     parser.add_argument("--exe", default=DEFAULT_EXE)
+    parser.add_argument("--app-dir", default="")
     parser.add_argument("--port", type=int, default=9238)
     args = parser.parse_args()
 
@@ -30,11 +31,17 @@ async def main():
 
     isolated_user_data = tempfile.mkdtemp(prefix="musick_iso_prefetch_integ_")
     env = os.environ.copy()
+    env.pop("ELECTRON_RUN_AS_NODE", None)
     env["MUSICK_USER_DATA"] = isolated_user_data
     env["MUSICK_TEST_HARNESS"] = "1"
 
+    cmd = [args.exe]
+    if args.app_dir:
+        cmd.append(args.app_dir)
+    cmd.extend([f"--remote-debugging-port={args.port}", f"--user-data-dir={isolated_user_data}"])
+
     proc = subprocess.Popen(
-        [args.exe, f"--remote-debugging-port={args.port}", f"--user-data-dir={isolated_user_data}"],
+        cmd,
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

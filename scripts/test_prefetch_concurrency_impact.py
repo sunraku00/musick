@@ -22,10 +22,15 @@ SEARCH_QUERIES = [
     "yura yunita",
     "hindia",
     "fiersa besari",
+    "armada",
+    "ungu",
+    "slank",
+    "kangen band",
+    "rossa",
 ]
 
 
-async def cdp_eval(ws, expr, req_id, timeout=30.0):
+async def cdp_eval(ws, expr, req_id, timeout=35.0):
     msg = {
         "id": req_id,
         "method": "Runtime.evaluate",
@@ -62,7 +67,7 @@ def summarize(vals):
 
 
 async def main():
-    parser = argparse.ArgumentParser(description="Ukur konkurensi prefetch vs klik & pencarian (10x per kasus)")
+    parser = argparse.ArgumentParser(description="Ukur konkurensi prefetch vs klik & pencarian (10x valid per kasus)")
     parser.add_argument("--count", type=int, default=10)
     parser.add_argument("--port", type=int, default=9237)
     parser.add_argument("--exe", default=DEFAULT_EXE)
@@ -74,14 +79,9 @@ async def main():
         songs = json.load(f)
 
     n = args.count
-    click_base_ids = [s["id"] for s in songs[0:n]]
-    click_pref_bg_ids = [s["id"] for s in songs[n : 2 * n]]
-    click_pref_fg_ids = [s["id"] for s in songs[2 * n : 3 * n]]
-    search_pref_bg_ids = [s["id"] for s in songs[3 * n : 4 * n]]
-    queries = [SEARCH_QUERIES[i % len(SEARCH_QUERIES)] for i in range(n)]
-
     isolated_user_data = tempfile.mkdtemp(prefix="musick_iso_concurrency_")
     env = os.environ.copy()
+    env.pop("ELECTRON_RUN_AS_NODE", None)
     env["MUSICK_USER_DATA"] = isolated_user_data
     env["MUSICK_TEST_HARNESS"] = "1"
 
@@ -96,7 +96,7 @@ async def main():
     try:
         t0 = time.time()
         ws_url = None
-        while time.time() - t0 < 15:
+        while time.time() - t0 < 20:
             try:
                 req = urllib.request.urlopen(f"http://127.0.0.1:{args.port}/json", timeout=2)
                 tabs = json.loads(req.read().decode())
@@ -107,10 +107,10 @@ async def main():
                 if ws_url:
                     break
             except Exception:
-                time.sleep(0.5)
+                time.sleep(0.4)
 
         if not ws_url:
-            raise RuntimeError("Gagal konek CDP WebSocket dalam 15s")
+            raise RuntimeError("Gagal konek CDP WebSocket dalam 20s")
 
         ws = await websockets.connect(ws_url, max_size=20 * 1024 * 1024)
         await asyncio.sleep(1.5)
@@ -124,86 +124,207 @@ async def main():
             req_id,
             timeout=35.0,
         )
-        print(f"[Concurrency:{args.label}] Bridge hangat. Memulai {n}x per kasus...", flush=True)
+        print(f"[Concurrency:{args.label}] Bridge hangat. Memulai {n}x valid per kasus...", flush=True)
 
         click_baseline = []
-        click_during_prefetch = []
+        click_during_prefetch_all = []
+        click_during_prefetch_valid = []
         search_baseline = []
-        search_during_prefetch = []
+        search_during_prefetch_all = []
+        search_during_prefetch_valid = []
 
-        # (a1) Klik lagu baru TANPA prefetch
+        # (a1) Klik lagu baru TANPA prefetch (resolve RPC saja)
         for i in range(n):
+            vid = songs[i]["id"]
             req_id += 1
             r = await cdp_eval(
                 ws,
                 f"""(async () => {{
                     await window.musicApi.clearStreamCache();
+                    const fgStartMs = Date.now();
                     const t0 = performance.now();
-                    const s = await window.musicApi.resolveStream('{click_base_ids[i]}');
-                    return {{ elapsedMs: Math.round(performance.now() - t0), queueWaitMs: Math.round(s.bridgeQueueWaitMs || 0), extractMs: Math.round(s.extractMs || 0) }};
+                    const s = await window.musicApi.resolveStream('{vid}');
+                    const elapsedMs = Math.round(performance.now() - t0);
+                    const fgEndMs = Date.now();
+                    return {{
+                        videoId: '{vid}',
+                        elapsedMs,
+                        queueWaitMs: Math.round(s.bridgeQueueWaitMs || 0),
+                        extractMs: Math.round(s.extractMs || 0),
+                        fgStartMs,
+                        fgOutboundMs: s.outboundAtMs || null,
+                        fgEndMs,
+                    }};
                 }})()""",
                 req_id,
             )
             click_baseline.append(r)
             print(f"  [click-base {i+1:02d}/{n}] total={r['elapsedMs']}ms queueWait={r['queueWaitMs']}ms extract={r['extractMs']}ms", flush=True)
 
-        # (a2) Klik lagu baru SAAT prefetch sedang berjalan
-        for i in range(n):
+        # (a2) Klik lagu baru SAAT prefetch sedang berjalan (ulangi sampai 10 percobaan VALID)
+        attempt = 0
+        max_attempts = n * 2 + 5
+        while len(click_during_prefetch_valid) < n and attempt < max_attempts:
+            bg_vid = songs[(10 + attempt) % (len(songs) - 1)]["id"]
+            fg_vid = songs[(25 + attempt) % (len(songs) - 1)]["id"]
+            if fg_vid == bg_vid:
+                fg_vid = songs[(26 + attempt) % (len(songs) - 1)]["id"]
+            attempt += 1
             req_id += 1
             r = await cdp_eval(
                 ws,
                 f"""(async () => {{
                     await window.musicApi.clearStreamCache();
-                    const p = window.musicApi.prefetchStream('{click_pref_bg_ids[i]}').catch(() => null);
-                    await new Promise(r => setTimeout(r, 150));
+                    const prefetchStartMs = Date.now();
+                    let prefetchEndMs = null;
+                    let prefetchOutboundMs = null;
+                    const p = window.musicApi.prefetchStream('{bg_vid}')
+                        .then((res) => {{
+                            prefetchEndMs = Date.now();
+                            prefetchOutboundMs = res?.outboundAtMs || null;
+                            return res;
+                        }})
+                        .catch(() => {{
+                            prefetchEndMs = Date.now();
+                            return null;
+                        }});
+                    await new Promise(r => setTimeout(r, 80));
+                    const fgStartMs = Date.now();
                     const t0 = performance.now();
-                    const s = await window.musicApi.resolveStream('{click_pref_fg_ids[i]}');
+                    const s = await window.musicApi.resolveStream('{fg_vid}');
                     const elapsedMs = Math.round(performance.now() - t0);
+                    const fgEndMs = Date.now();
                     await p;
-                    return {{ elapsedMs, queueWaitMs: Math.round(s.bridgeQueueWaitMs || 0), extractMs: Math.round(s.extractMs || 0) }};
+                    const validOverlap = (prefetchEndMs !== null) && (fgStartMs >= prefetchStartMs) && (fgStartMs < prefetchEndMs);
+                    const outboundDeltaMs = (prefetchOutboundMs && s.outboundAtMs)
+                        ? Math.round(Math.abs(s.outboundAtMs - prefetchOutboundMs))
+                        : null;
+                    return {{
+                        attempt: {attempt},
+                        bgVideoId: '{bg_vid}',
+                        fgVideoId: '{fg_vid}',
+                        prefetchStartMs,
+                        prefetchOutboundMs,
+                        prefetchEndMs,
+                        fgStartMs,
+                        fgOutboundMs: s.outboundAtMs || null,
+                        fgEndMs,
+                        elapsedMs,
+                        queueWaitMs: Math.round(s.bridgeQueueWaitMs || 0),
+                        extractMs: Math.round(s.extractMs || 0),
+                        outboundDeltaMs,
+                        validOverlap,
+                    }};
                 }})()""",
                 req_id,
             )
-            click_during_prefetch.append(r)
-            print(f"  [click-pref {i+1:02d}/{n}] total={r['elapsedMs']}ms queueWait={r['queueWaitMs']}ms extract={r['extractMs']}ms", flush=True)
+            click_during_prefetch_all.append(r)
+            status_tag = "VALID" if r["validOverlap"] else "INVALID(prefetch selesai duluan)"
+            if r["validOverlap"]:
+                click_during_prefetch_valid.append(r)
+            print(
+                f"  [click-pref #{attempt:02d} valid={len(click_during_prefetch_valid)}/{n}] {status_tag} "
+                f"total={r['elapsedMs']}ms queueWait={r['queueWaitMs']}ms outboundDelta={r['outboundDeltaMs']}ms",
+                flush=True,
+            )
 
-        # (b1) Pencarian TANPA prefetch
+        # (b1) Pencarian TANPA prefetch (search RPC saja)
         for i in range(n):
+            q = SEARCH_QUERIES[i % len(SEARCH_QUERIES)]
             req_id += 1
             r = await cdp_eval(
                 ws,
                 f"""(async () => {{
+                    const fgStartMs = Date.now();
                     const t0 = performance.now();
-                    const res = await window.musicApi.search({json.dumps(queries[i])});
-                    return {{ elapsedMs: Math.round(performance.now() - t0), queueWaitMs: Math.round(res.bridgeQueueWaitMs || 0), tracks: res.tracks.length }};
+                    const res = await window.musicApi.search({json.dumps(q)});
+                    const elapsedMs = Math.round(performance.now() - t0);
+                    const fgEndMs = Date.now();
+                    return {{
+                        query: {json.dumps(q)},
+                        elapsedMs,
+                        queueWaitMs: Math.round(res.bridgeQueueWaitMs || 0),
+                        tracks: res.tracks.length,
+                        fgStartMs,
+                        fgOutboundMs: res.outboundAtMs || null,
+                        fgEndMs,
+                    }};
                 }})()""",
                 req_id,
             )
             search_baseline.append(r)
             print(f"  [search-base {i+1:02d}/{n}] total={r['elapsedMs']}ms queueWait={r['queueWaitMs']}ms tracks={r['tracks']}", flush=True)
 
-        # (b2) Pencarian SAAT prefetch sedang berjalan
-        for i in range(n):
+        # (b2) Pencarian SAAT prefetch sedang berjalan (ulangi sampai 10 percobaan VALID)
+        attempt = 0
+        while len(search_during_prefetch_valid) < n and attempt < max_attempts:
+            bg_vid = songs[(35 + attempt) % (len(songs) - 1)]["id"]
+            q = SEARCH_QUERIES[attempt % len(SEARCH_QUERIES)]
+            attempt += 1
             req_id += 1
             r = await cdp_eval(
                 ws,
                 f"""(async () => {{
                     await window.musicApi.clearStreamCache();
-                    const p = window.musicApi.prefetchStream('{search_pref_bg_ids[i]}').catch(() => null);
-                    await new Promise(r => setTimeout(r, 150));
+                    const prefetchStartMs = Date.now();
+                    let prefetchEndMs = null;
+                    let prefetchOutboundMs = null;
+                    const p = window.musicApi.prefetchStream('{bg_vid}')
+                        .then((res) => {{
+                            prefetchEndMs = Date.now();
+                            prefetchOutboundMs = res?.outboundAtMs || null;
+                            return res;
+                        }})
+                        .catch(() => {{
+                            prefetchEndMs = Date.now();
+                            return null;
+                        }});
+                    await new Promise(r => setTimeout(r, 80));
+                    const fgStartMs = Date.now();
                     const t0 = performance.now();
-                    const res = await window.musicApi.search({json.dumps(queries[i])});
+                    const res = await window.musicApi.search({json.dumps(q)});
                     const elapsedMs = Math.round(performance.now() - t0);
+                    const fgEndMs = Date.now();
                     await p;
-                    return {{ elapsedMs, queueWaitMs: Math.round(res.bridgeQueueWaitMs || 0), tracks: res.tracks.length }};
+                    const validOverlap = (prefetchEndMs !== null) && (fgStartMs >= prefetchStartMs) && (fgStartMs < prefetchEndMs);
+                    const outboundDeltaMs = (prefetchOutboundMs && res.outboundAtMs)
+                        ? Math.round(Math.abs(res.outboundAtMs - prefetchOutboundMs))
+                        : null;
+                    return {{
+                        attempt: {attempt},
+                        bgVideoId: '{bg_vid}',
+                        query: {json.dumps(q)},
+                        prefetchStartMs,
+                        prefetchOutboundMs,
+                        prefetchEndMs,
+                        fgStartMs,
+                        fgOutboundMs: res.outboundAtMs || null,
+                        fgEndMs,
+                        elapsedMs,
+                        queueWaitMs: Math.round(res.bridgeQueueWaitMs || 0),
+                        tracks: res.tracks.length,
+                        outboundDeltaMs,
+                        validOverlap,
+                    }};
                 }})()""",
                 req_id,
             )
-            search_during_prefetch.append(r)
-            print(f"  [search-pref {i+1:02d}/{n}] total={r['elapsedMs']}ms queueWait={r['queueWaitMs']}ms tracks={r['tracks']}", flush=True)
+            search_during_prefetch_all.append(r)
+            status_tag = "VALID" if r["validOverlap"] else "INVALID(prefetch selesai duluan)"
+            if r["validOverlap"]:
+                search_during_prefetch_valid.append(r)
+            print(
+                f"  [search-pref #{attempt:02d} valid={len(search_during_prefetch_valid)}/{n}] {status_tag} "
+                f"total={r['elapsedMs']}ms queueWait={r['queueWaitMs']}ms outboundDelta={r['outboundDeltaMs']}ms",
+                flush=True,
+            )
+
+        click_deltas = [x["outboundDeltaMs"] for x in click_during_prefetch_valid if x["outboundDeltaMs"] is not None]
+        search_deltas = [x["outboundDeltaMs"] for x in search_during_prefetch_valid if x["outboundDeltaMs"] is not None]
 
         report = {
             "label": args.label,
+            "metric_definition": "elapsedMs = waktu RPC IPC (window.musicApi.resolveStream / search) saja, bukan sampai audio playing",
             "count_per_case": n,
             "click_baseline": {
                 "elapsed_ms": summarize([x["elapsedMs"] for x in click_baseline]),
@@ -211,9 +332,12 @@ async def main():
                 "items": click_baseline,
             },
             "click_during_prefetch": {
-                "elapsed_ms": summarize([x["elapsedMs"] for x in click_during_prefetch]),
-                "queue_wait_ms": summarize([x["queueWaitMs"] for x in click_during_prefetch]),
-                "items": click_during_prefetch,
+                "valid_count": len(click_during_prefetch_valid),
+                "total_attempts": len(click_during_prefetch_all),
+                "elapsed_ms": summarize([x["elapsedMs"] for x in click_during_prefetch_valid]),
+                "queue_wait_ms": summarize([x["queueWaitMs"] for x in click_during_prefetch_valid]),
+                "outbound_delta_ms": summarize(click_deltas),
+                "items_all": click_during_prefetch_all,
             },
             "search_baseline": {
                 "elapsed_ms": summarize([x["elapsedMs"] for x in search_baseline]),
@@ -221,9 +345,12 @@ async def main():
                 "items": search_baseline,
             },
             "search_during_prefetch": {
-                "elapsed_ms": summarize([x["elapsedMs"] for x in search_during_prefetch]),
-                "queue_wait_ms": summarize([x["queueWaitMs"] for x in search_during_prefetch]),
-                "items": search_during_prefetch,
+                "valid_count": len(search_during_prefetch_valid),
+                "total_attempts": len(search_during_prefetch_all),
+                "elapsed_ms": summarize([x["elapsedMs"] for x in search_during_prefetch_valid]),
+                "queue_wait_ms": summarize([x["queueWaitMs"] for x in search_during_prefetch_valid]),
+                "outbound_delta_ms": summarize(search_deltas),
+                "items_all": search_during_prefetch_all,
             },
         }
         with open(args.output, "w", encoding="utf-8") as f:
@@ -231,10 +358,10 @@ async def main():
         print(f"\n[OK] Tersimpan di {args.output}", flush=True)
         print(
             f"RINGKASAN [{args.label}]: "
-            f"click_base avg={report['click_baseline']['elapsed_ms']['avg']}ms (wait {report['click_baseline']['queue_wait_ms']['avg']}ms) vs "
-            f"click_pref avg={report['click_during_prefetch']['elapsed_ms']['avg']}ms (wait {report['click_during_prefetch']['queue_wait_ms']['avg']}ms) | "
-            f"search_base avg={report['search_baseline']['elapsed_ms']['avg']}ms (wait {report['search_baseline']['queue_wait_ms']['avg']}ms) vs "
-            f"search_pref avg={report['search_during_prefetch']['elapsed_ms']['avg']}ms (wait {report['search_during_prefetch']['queue_wait_ms']['avg']}ms)",
+            f"click_base avg={report['click_baseline']['elapsed_ms']['avg']}ms vs "
+            f"click_pref(valid={len(click_during_prefetch_valid)}/{len(click_during_prefetch_all)}) avg={report['click_during_prefetch']['elapsed_ms']['avg']}ms (min outboundDelta={report['click_during_prefetch']['outbound_delta_ms']['min']}ms) | "
+            f"search_base avg={report['search_baseline']['elapsed_ms']['avg']}ms vs "
+            f"search_pref(valid={len(search_during_prefetch_valid)}/{len(search_during_prefetch_all)}) avg={report['search_during_prefetch']['elapsed_ms']['avg']}ms (min outboundDelta={report['search_during_prefetch']['outbound_delta_ms']['min']}ms)",
             flush=True,
         )
     finally:

@@ -49,9 +49,11 @@ async def cdp_eval(ws, expr, req_id):
                 raise RuntimeError(f"CDP Exception: {res['exceptionDetails']}")
             return res.get("result", {}).get("value")
 
-async def kill_bridge_process():
-    cmd = """
-    Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'bridge_rpc.py' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+async def kill_bridge_process(parent_pid: int | None = None):
+    if not parent_pid:
+        return
+    cmd = f"""
+    Get-CimInstance Win32_Process -Filter "ParentProcessId = {parent_pid}" | Where-Object {{ $_.CommandLine -match 'bridge_rpc.py' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}
     """
     subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True)
     await asyncio.sleep(1)
@@ -82,13 +84,11 @@ def get_musick_memory():
 
 async def main():
     print("=== PENGUKURAN SESUDAH OPTIMASI B3 ===")
-    my_pid = os.getpid()
-    subprocess.run(["powershell", "-Command", f"Get-Process -Name Musick -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Get-Process -Name python -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {my_pid} }} | Stop-Process -Force -ErrorAction SilentlyContinue"], capture_output=True)
-    await asyncio.sleep(1)
-
+    # Profil terisolasi saja; dilarang mematikan proses lain berdasarkan nama
     env = os.environ.copy()
     env["MUSICK_TEST_HARNESS"] = "1"
-    proc = subprocess.Popen([TARGET_EXE, f"--remote-debugging-port={PORT}"], env=env)
+    env["MUSICK_USER_DATA"] = ISOLATED_USER_DATA
+    proc = subprocess.Popen([TARGET_EXE, f"--remote-debugging-port={PORT}", f"--user-data-dir={ISOLATED_USER_DATA}"], env=env)
 
     target_ws_url = None
     for _ in range(30):

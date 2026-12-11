@@ -129,6 +129,9 @@ export function registerIpcHandlers(
   });
 
   handleIpc(IPC_CHANNELS.PREFETCH_STREAM, async (sourceId: string) => {
+    if (process.env.MUSICK_DISABLE_PREFETCH === '1' || process.env.MUSICK_DISABLE_PREFETCH === 'true') {
+      return null;
+    }
     const active = sourceManager.getActiveSource();
     if (active && 'prefetchStream' in active && typeof (active as any).prefetchStream === 'function') {
       return (active as any).prefetchStream(sourceId);

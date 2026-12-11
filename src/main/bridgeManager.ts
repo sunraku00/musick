@@ -484,6 +484,9 @@ export class BridgeManager {
   }
 
   async prefetchStream(sourceId: string): Promise<StreamInfo> {
+    if (process.env.MUSICK_DISABLE_PREFETCH === '1' || process.env.MUSICK_DISABLE_PREFETCH === 'true') {
+      throw new MusicSourceError('SUPERSEDED', 'Prefetch dinonaktifkan oleh flag MUSICK_DISABLE_PREFETCH');
+    }
     return this.call<StreamInfo>('prefetch', { sourceId }, 15000);
   }
 }

@@ -125,16 +125,7 @@ async def main():
     print("=== UJI E2E OTOMASI UI NYATA: SINKRONISASI ANGKA LAGU PLAYLIST ===")
     print("=" * 70)
 
-    # 1. Matikan instance Musick dan python lain
-    my_pid = os.getpid()
-    subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         f"Get-Process -Name Musick -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; "
-         f"Get-Process -Name python -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {my_pid} }} | Stop-Process -Force -ErrorAction SilentlyContinue"],
-        capture_output=True
-    )
-    time.sleep(1.0)
-
+    # Profil terisolasi saja; dilarang mematikan proses lain berdasarkan nama
     # 2. Jalankan aplikasi uji Musick.exe
     print(f"[*] Meluncurkan {TARGET_EXE} dengan remote debugging port {PORT}...")
     env = os.environ.copy()

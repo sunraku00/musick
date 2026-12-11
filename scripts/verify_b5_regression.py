@@ -114,22 +114,15 @@ async def main():
     print("=== UJI REGRESI B5 (AUDIO TRANSITION, RESET POSISI & LATEST-WINS) ===")
     print("=" * 75)
 
-    my_pid = os.getpid()
-    subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         f"Get-Process -Name Musick -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; "
-         f"Get-Process -Name python -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {my_pid} }} | Stop-Process -Force -ErrorAction SilentlyContinue"],
-        capture_output=True
-    )
-    time.sleep(1.0)
-
+    # Profil terisolasi saja; dilarang mematikan proses lain berdasarkan nama
     # -----------------------------------------------------------------
     # PWS Kondisi A: Aplikasi Baru Buka, Bridge Belum Aktif (<= 150 MB)
     # -----------------------------------------------------------------
     print(f"[*] Meluncurkan {TARGET_EXE} untuk menguji Kondisi A...")
     env = os.environ.copy()
     env["MUSICK_TEST_HARNESS"] = "1"
-    proc = subprocess.Popen([TARGET_EXE, f"--remote-debugging-port={PORT}"], env=env)
+    env["MUSICK_USER_DATA"] = ISOLATED_USER_DATA
+    proc = subprocess.Popen([TARGET_EXE, f"--remote-debugging-port={PORT}", f"--user-data-dir={ISOLATED_USER_DATA}"], env=env)
 
     target_ws_url = None
     for _ in range(40):

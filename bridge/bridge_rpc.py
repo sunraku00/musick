@@ -16,17 +16,21 @@ import yt_dlp
 yt = None
 _ydl_local = threading.local()
 _stdout_lock = threading.Lock()
-LAST_REQUEST_TIME = 0.0
-THROTTLE_INTERVAL_SEC = 0.250  # 250 ms throttle antarpermintaan ke Innertube API
+_throttle_lock = threading.Lock()
+LAST_REQUEST_MONOTONIC = 0.0
+THROTTLE_INTERVAL_SEC = 0.250  # 250 ms throttle bersama (foreground + prefetch) ke YouTube
 
 
 def throttle_request():
-    global LAST_REQUEST_TIME
-    now = time.time()
-    elapsed = now - LAST_REQUEST_TIME
-    if elapsed < THROTTLE_INTERVAL_SEC:
-        time.sleep(THROTTLE_INTERVAL_SEC - elapsed)
-    LAST_REQUEST_TIME = time.time()
+    """Pembatas laju bersama 250 ms untuk SEMUA permintaan keluar ke YouTube (foreground & prefetch)."""
+    global LAST_REQUEST_MONOTONIC
+    with _throttle_lock:
+        now = time.monotonic()
+        elapsed = now - LAST_REQUEST_MONOTONIC
+        if LAST_REQUEST_MONOTONIC > 0.0 and elapsed < THROTTLE_INTERVAL_SEC:
+            time.sleep(THROTTLE_INTERVAL_SEC - elapsed)
+        LAST_REQUEST_MONOTONIC = time.monotonic()
+        return round(time.time() * 1000.0, 2)
 
 
 def get_yt():
@@ -34,8 +38,8 @@ def get_yt():
     if yt is None:
         # Menggunakan lokasi 'ID' untuk mengutamakan katalog dan relevansi Indonesia
         yt = YTMusic(location='ID')
-    throttle_request()
-    return yt
+    outbound_at_ms = throttle_request()
+    return yt, outbound_at_ms
 
 
 def get_ydl():
@@ -80,7 +84,7 @@ def handle_search(params):
         return {'query': '', 'tracks': [], 'artists': [], 'albums': []}
 
     search_filter = params.get('filter')
-    client = get_yt()
+    client, outbound_at_ms = get_yt()
 
     raw_songs = []
     raw_artists = []
@@ -273,7 +277,13 @@ def handle_search(params):
             'coverUrl': cover_url,
         })
 
-    return {'query': query, 'tracks': tracks, 'artists': artists_list, 'albums': albums_list}
+    return {
+        'query': query,
+        'tracks': tracks,
+        'artists': artists_list,
+        'albums': albums_list,
+        'outboundAtMs': outbound_at_ms,
+    }
 
 
 def handle_track(params):
@@ -283,7 +293,7 @@ def handle_track(params):
     if ':' in source_id:
         source_id = source_id.split(':', 1)[1]
 
-    client = get_yt()
+    client, _ = get_yt()
     song = client.get_song(source_id)
     details = song.get('videoDetails', {})
     if not details:
@@ -320,10 +330,13 @@ def handle_resolve(params):
 
     ydl = get_ydl()
     watch_url = f"https://www.youtube.com/watch?v={source_id}"
+    started_at_ms = round(time.time() * 1000.0, 2)
+    outbound_at_ms = throttle_request()
     t_start_extract = time.time()
     try:
         info = ydl.extract_info(watch_url, download=False)
     except Exception:
+        outbound_at_ms = throttle_request()
         fallback_opts = {
             'format': 'bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio',
             'quiet': True,
@@ -335,6 +348,7 @@ def handle_resolve(params):
         fallback_ydl = yt_dlp.YoutubeDL(fallback_opts)
         info = fallback_ydl.extract_info(watch_url, download=False)
     extract_ms = (time.time() - t_start_extract) * 1000.0
+    finished_at_ms = round(time.time() * 1000.0, 2)
 
     stream_url = info.get('url')
     if not stream_url:
@@ -358,6 +372,9 @@ def handle_resolve(params):
         'abr': float(info.get('abr') or 0.0),
         'expiresAt': expires_at or (int(time.time() + 18000) * 1000),
         'extractMs': round(extract_ms, 1),
+        'startedAtMs': started_at_ms,
+        'outboundAtMs': outbound_at_ms,
+        'finishedAtMs': finished_at_ms,
     }
 
 
@@ -368,7 +385,7 @@ def handle_artist(params):
     if ':' in source_id:
         source_id = source_id.split(':', 1)[1]
 
-    client = get_yt()
+    client, _ = get_yt()
     if not source_id.startswith('UC') and not source_id.startswith('FLa'):
         try:
             found_artists = client.search(source_id, filter='artists')
@@ -460,7 +477,7 @@ def handle_album(params):
     if ':' in source_id:
         source_id = source_id.split(':', 1)[1]
 
-    client = get_yt()
+    client, _ = get_yt()
     alb_data = client.get_album(source_id)
     if not alb_data:
         raise LookupError(f"Album {source_id} tidak ditemukan")

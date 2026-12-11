@@ -212,28 +212,46 @@ describe('Security Profile Guard & Test Automation Audit', () => {
       expect(violations).toEqual([]);
     });
 
-    it('tidak boleh ada skrip yang memanggil taskkill dengan /IM atau membunuh Musick.exe berdasarkan nama proses', () => {
+    it('tidak boleh ada skrip yang membunuh proses berdasarkan nama (taskkill /IM, Stop-Process -Name, Get-Process | Stop-Process, pkill, killall, psutil, WMI/CIM Terminate)', () => {
       const scriptsDir = path.resolve(__dirname, '../scripts');
-      const files = fs.readdirSync(scriptsDir).filter((f) => f.endsWith('.py') || f.endsWith('.ts') || f.endsWith('.js') || f.endsWith('.ps1'));
-      const taskkillViolations: string[] = [];
+      const files = fs
+        .readdirSync(scriptsDir)
+        .filter((f) => f.endsWith('.py') || f.endsWith('.ts') || f.endsWith('.js') || f.endsWith('.mjs') || f.endsWith('.ps1') || f.endsWith('.cmd') || f.endsWith('.bat') || f.endsWith('.sh'));
+      const violations: string[] = [];
+
+      const forbiddenPatterns: Array<{ name: string; regex: RegExp }> = [
+        { name: 'taskkill /IM atau nama citra', regex: /\btaskkill\b.*(\/IM\b|Musick\.exe|python\.exe)/i },
+        { name: 'Stop-Process -Name', regex: /\bStop-Process\b.*-Name\b/i },
+        { name: 'Stop-Process tanpa -Id', regex: /\bStop-Process\b(?!.*-Id\b)/i },
+        { name: 'Get-Process | Stop-Process', regex: /\bGet-Process\b.*\|.*\bStop-Process\b/i },
+        { name: 'pkill/killall', regex: /\b(pkill|killall)\b/i },
+        { name: 'WMI/CIM Win32_Process Terminate', regex: /\bWin32_Process\b.*\b(Terminate|Invoke-CimMethod|Invoke-WmiMethod)\b/i },
+        { name: 'WMI/CIM Win32_Process | Stop-Process tanpa filter ParentProcessId', regex: /\bWin32_Process\b(?!.*ParentProcessId).*\bStop-Process\b/i },
+      ];
 
       for (const f of files) {
         const fullPath = path.join(scriptsDir, f);
-        const lines = fs.readFileSync(fullPath, 'utf-8').split('\n');
+        const content = fs.readFileSync(fullPath, 'utf-8');
+        const lines = content.split('\n');
+
+        // Periksa psutil membunuh proses berdasarkan nama pada keseluruhan berkas
+        if (/\bpsutil\b/.test(content) && /\bprocess_iter\b/.test(content) && /\.(kill|terminate)\s*\(/.test(content)) {
+          violations.push(`${f}: memakai psutil.process_iter bersama .kill()/.terminate()`);
+        }
 
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i].trim();
-          // Abaikan baris komentar
-          if (line.startsWith('#') || line.startsWith('//') || line.startsWith('/*')) continue;
+          if (!line || line.startsWith('#') || line.startsWith('//') || line.startsWith('/*')) continue;
 
-          // Periksa apakah ada eksekusi taskkill dengan /IM atau nama citra Musick.exe
-          if (line.includes('taskkill') && (line.includes('/IM') || line.includes('/im') || line.includes('Musick.exe'))) {
-            taskkillViolations.push(`${f}:${i + 1}: ${line}`);
+          for (const { name, regex } of forbiddenPatterns) {
+            if (regex.test(line)) {
+              violations.push(`${f}:${i + 1} [${name}]: ${line}`);
+            }
           }
         }
       }
 
-      expect(taskkillViolations).toEqual([]);
+      expect(violations).toEqual([]);
     });
   });
 });

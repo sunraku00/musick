@@ -146,15 +146,7 @@ async def main():
     print("=== UJI E2E OTOMASI UI NYATA M2.2: ANTREAN, ACAK, ULANG & PERSISTENSI ===")
     print("=" * 75)
 
-    my_pid = os.getpid()
-    subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         f"Get-Process -Name Musick -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; "
-         f"Get-Process -Name python -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {my_pid} }} | Stop-Process -Force -ErrorAction SilentlyContinue"],
-        capture_output=True
-    )
-    time.sleep(1.0)
-
+    # Profil terisolasi saja; dilarang mematikan proses lain berdasarkan nama
     # Ukur PWS Kondisi A (Aplikasi Baru Buka / Idle Startup)
     print(f"[*] Meluncurkan {TARGET_EXE} dengan remote debugging port {PORT}...")
     env = os.environ.copy()
