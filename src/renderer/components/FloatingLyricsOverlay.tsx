@@ -19,10 +19,13 @@ export const FloatingLyricsOverlay: React.FC<{ initialPayload?: FloatingLyricsPa
   }
 
   const isLight = data.theme === 'light';
-  const bg = isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(22, 21, 19, 0.90)';
-  const border = isLight ? 'rgba(22, 22, 20, 0.14)' : 'rgba(255, 255, 255, 0.12)';
+  const bg = isLight ? 'rgba(246, 245, 240, 0.34)' : 'rgba(17, 17, 16, 0.28)';
+  const border = isLight ? 'rgba(22, 22, 20, 0.12)' : 'rgba(255, 255, 255, 0.14)';
   const primaryColor = isLight ? '#161614' : '#f5f5f0';
-  const mutedColor = isLight ? 'rgba(22, 22, 20, 0.45)' : 'rgba(245, 245, 240, 0.48)';
+  const mutedColor = isLight ? 'rgba(22, 22, 20, 0.62)' : 'rgba(245, 245, 240, 0.64)';
+  const textShadow = isLight
+    ? '0 1px 2px rgba(255, 255, 255, 0.95), 0 0 6px rgba(255, 255, 255, 0.78)'
+    : '0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.70)';
 
   const words = data.currentLine.trim().split(/\s+/).filter(Boolean);
   const activeCount = Math.max(0, Math.min(words.length, data.activeWords));
@@ -54,10 +57,11 @@ export const FloatingLyricsOverlay: React.FC<{ initialPayload?: FloatingLyricsPa
           padding: '5px 14px 6px 8px',
           borderRadius: '0 0 14px 14px',
           backgroundColor: bg,
+          backdropFilter: 'blur(8px)',
           borderLeft: `1px solid ${border}`,
           borderRight: `1px solid ${border}`,
           borderBottom: `1px solid ${border}`,
-          boxShadow: '0 4px 14px rgba(0, 0, 0, 0.25)',
+          boxShadow: '0 2px 10px rgba(0, 0, 0, 0.14)',
         }}
       >
         {data.coverUrl ? (
@@ -96,10 +100,11 @@ export const FloatingLyricsOverlay: React.FC<{ initialPayload?: FloatingLyricsPa
         <div
           id="floating-lyrics-line"
           style={{
-            fontSize: '13px',
-            fontWeight: 600,
+            fontSize: '13.5px',
+            fontWeight: 700,
             lineHeight: 1.35,
             color: primaryColor,
+            textShadow,
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -111,7 +116,7 @@ export const FloatingLyricsOverlay: React.FC<{ initialPayload?: FloatingLyricsPa
                   key={idx}
                   style={{
                     color: idx < activeCount ? primaryColor : mutedColor,
-                    fontWeight: idx < activeCount ? 600 : 500,
+                    fontWeight: idx < activeCount ? 700 : 500,
                   }}
                 >
                   {word}
