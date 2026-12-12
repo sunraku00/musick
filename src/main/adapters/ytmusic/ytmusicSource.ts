@@ -1,6 +1,6 @@
 import { MusicSourceError } from '../../../shared/errors';
 import type { MusicSource } from '../../../shared/source';
-import type { Album, Artist, SearchResult, StreamInfo, Track } from '../../../shared/types';
+import type { Album, Artist, LyricsCandidate, LyricsResult, SearchResult, StreamInfo, Track } from '../../../shared/types';
 import { bridgeManager, BridgeManager } from '../../bridgeManager';
 
 export interface YtMusicSourceConfig {
@@ -89,6 +89,24 @@ export class YtMusicSource implements MusicSource {
       throw new MusicSourceError('SOURCE_CHANGED', 'Format detail album tidak sesuai');
     }
     return album;
+  }
+
+  async getLyrics(sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult> {
+    if (!sourceId) {
+      return { available: false, hasTimestamps: false, lines: [], text: '', source: null };
+    }
+    await this.throttle();
+    const cleanId = sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
+    return this.bridge.getLyrics(cleanId, title, artist, durationSec);
+  }
+
+  async searchLyricsCandidates(query: string): Promise<LyricsCandidate[]> {
+    return this.bridge.searchLyricsCandidates(query);
+  }
+
+  async getRelatedTracks(sourceId: string): Promise<Track[]> {
+    const cleanId = sourceId.startsWith('ytmusic:') ? sourceId.slice('ytmusic:'.length) : sourceId;
+    return this.bridge.getRelatedTracks(cleanId);
   }
 
   private static readonly MAX_STREAM_CACHE_ENTRIES = 50;

@@ -3,6 +3,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import { usePlayer } from '../contexts/PlayerContext';
 import { CreatePlaylistModal } from '../components/PlaylistModal';
+import { MusicNoteIcon, PlayIcon, PlaylistIcon, PlusIcon } from '../components/Icons';
 import { ID_STRINGS } from '../../shared/i18n/id';
 import type { Track, Playlist } from '../../shared/types';
 
@@ -15,9 +16,7 @@ export const HomePage: React.FC = () => {
   const [isCreatePlaylistOpen, setIsCreatePlaylistOpen] = useState(false);
 
   const fetchHistory = useCallback(async () => {
-    if (!window.musicApi) {
-      return;
-    }
+    if (!window.musicApi) return;
     try {
       const history = await window.musicApi.dbGetHistory(12);
       setRecentTracks(history || []);
@@ -45,28 +44,29 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <div
-      style={{
-        padding: '36px 32px 64px',
-        maxWidth: '1100px',
-        margin: '0 auto',
-      }}
-    >
-      <header style={{ marginBottom: '36px' }}>
-        <h2 style={{ fontSize: '28px', fontWeight: 800, margin: '0 0 8px 0', color: '#ffffff' }}>
+    <div style={{ padding: '32px 28px 64px', maxWidth: '1080px', margin: '0 auto' }}>
+      <header style={{ marginBottom: '32px' }}>
+        <h2
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: 'clamp(22px, 3vw, 30px)',
+            fontWeight: 700,
+            margin: '0 0 6px 0',
+            color: 'var(--text-primary)',
+            letterSpacing: '-0.02em',
+          }}
+        >
           {ID_STRINGS.home.welcome}
         </h2>
-        <p style={{ margin: 0, color: '#b3b3b3', fontSize: '14px' }}>
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>
           {ID_STRINGS.home.subtitle}
         </p>
       </header>
 
-      {/* ===================================================================== */}
       {/* Bagian 1: Terakhir Diputar */}
-      {/* ===================================================================== */}
-      <section style={{ marginBottom: '48px' }} id="section-recent-tracks">
+      <section style={{ marginBottom: '44px' }} id="section-recent-tracks">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-          <h3 style={{ fontSize: '20px', fontWeight: 700, margin: 0, color: '#ffffff' }}>
+          <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
             Terakhir Diputar
           </h3>
         </div>
@@ -74,12 +74,10 @@ export const HomePage: React.FC = () => {
         {recentTracks.length === 0 ? (
           <div
             id="empty-recent-state"
+            className="musick-card"
             style={{
-              backgroundColor: '#181818',
-              borderRadius: '8px',
-              padding: '40px 24px',
+              padding: '36px 24px',
               textAlign: 'center',
-              border: '1px solid #282828',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -88,45 +86,34 @@ export const HomePage: React.FC = () => {
           >
             <div
               style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '50%',
-                backgroundColor: '#242424',
+                width: '52px',
+                height: '52px',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--bg-elevated)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '28px',
+                color: 'var(--text-muted)',
               }}
             >
-              🎵
+              <MusicNoteIcon size={24} />
             </div>
 
             <div>
-              <h4 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px 0', color: '#ffffff' }}>
+              <h4 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px 0', color: 'var(--text-primary)' }}>
                 {ID_STRINGS.home.emptyRecentTitle}
               </h4>
-              <p style={{ margin: 0, color: '#888888', fontSize: '13px', maxWidth: '420px', lineHeight: '1.5' }}>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '13px', maxWidth: '420px', lineHeight: 1.5 }}>
                 {ID_STRINGS.home.emptyRecentDesc}
               </p>
             </div>
 
             <button
               id="btn-home-start-search"
+              type="button"
               onClick={() => navigateTo('search')}
-              style={{
-                marginTop: '6px',
-                padding: '10px 24px',
-                backgroundColor: '#1db954',
-                color: '#000000',
-                fontWeight: 700,
-                fontSize: '13px',
-                borderRadius: '500px',
-                border: 'none',
-                cursor: 'pointer',
-                transition: 'background-color 0.15s',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1ed760')}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#1db954')}
+              className="musick-btn-primary"
+              style={{ marginTop: '4px' }}
             >
               {ID_STRINGS.home.startSearchBtn}
             </button>
@@ -136,8 +123,8 @@ export const HomePage: React.FC = () => {
             id="grid-recent-tracks"
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-              gap: '16px',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(168px, 1fr))',
+              gap: '14px',
             }}
           >
             {recentTracks.map((track, idx) => {
@@ -146,100 +133,88 @@ export const HomePage: React.FC = () => {
                 <div
                   key={`${track.id}-${idx}`}
                   id={`recent-track-card-${idx}`}
+                  className="musick-card musick-card-interactive"
+                  tabIndex={0}
                   onClick={() => playTrack(track, recentTracks)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      playTrack(track, recentTracks);
+                    }
+                  }}
                   style={{
-                    backgroundColor: '#181818',
-                    borderRadius: '8px',
-                    padding: '14px',
-                    cursor: 'pointer',
-                    transition: 'background-color 0.2s, transform 0.15s',
-                    position: 'relative',
-                    border: '1px solid #242424',
+                    padding: '12px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = '#282828';
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = '#181818';
-                    e.currentTarget.style.transform = 'translateY(0)';
                   }}
                 >
                   <div
                     style={{
                       width: '100%',
-                      paddingTop: '100%',
+                      aspectRatio: '1',
                       position: 'relative',
-                      borderRadius: '6px',
+                      borderRadius: 'var(--radius-sm)',
                       overflow: 'hidden',
-                      backgroundColor: '#282828',
+                      backgroundColor: 'var(--bg-elevated)',
                     }}
                   >
                     {track.coverUrl ? (
                       <img
                         src={track.coverUrl}
                         alt=""
-                        style={{
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'cover',
-                        }}
+                        loading="lazy"
+                        decoding="async"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                       />
                     ) : (
                       <div
                         style={{
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
                           width: '100%',
                           height: '100%',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: '36px',
-                          color: '#555555',
+                          color: 'var(--text-muted)',
                         }}
                       >
-                        🎵
+                        <MusicNoteIcon size={30} />
                       </div>
                     )}
                     <button
+                      type="button"
                       className="card-play-btn"
-                      aria-label="Putar lagu"
+                      aria-label={`Putar ${track.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playTrack(track, recentTracks);
+                      }}
                       style={{
                         position: 'absolute',
                         right: '8px',
                         bottom: '8px',
-                        width: '40px',
-                        height: '40px',
+                        width: '38px',
+                        height: '38px',
                         borderRadius: '50%',
-                        backgroundColor: '#1db954',
-                        color: '#000000',
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--accent-ink)',
                         border: 'none',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        boxShadow: '0 4px 8px rgba(0,0,0,0.4)',
                         cursor: 'pointer',
-                        fontSize: '18px',
                       }}
                     >
-                      ▶
+                      <PlayIcon size={16} />
                     </button>
                   </div>
 
-                  <div>
+                  <div style={{ minWidth: 0 }}>
                     <div
                       style={{
                         fontSize: '14px',
-                        fontWeight: 700,
-                        color: '#ffffff',
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -251,8 +226,8 @@ export const HomePage: React.FC = () => {
                     <div
                       style={{
                         fontSize: '12px',
-                        color: '#b3b3b3',
-                        marginTop: '4px',
+                        color: 'var(--text-secondary)',
+                        marginTop: '3px',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -269,53 +244,30 @@ export const HomePage: React.FC = () => {
         )}
       </section>
 
-      {/* ===================================================================== */}
       {/* Bagian 2: Playlist Saya */}
-      {/* ===================================================================== */}
-      <section style={{ marginBottom: '48px' }} id="section-home-playlists">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-          <h3 style={{ fontSize: '20px', fontWeight: 700, margin: 0, color: '#ffffff' }}>
+      <section style={{ marginBottom: '36px' }} id="section-home-playlists">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', gap: '12px' }}>
+          <h3 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
             Playlist Saya
           </h3>
           <button
             id="btn-home-create-playlist"
+            type="button"
             onClick={() => setIsCreatePlaylistOpen(true)}
-            style={{
-              padding: '8px 16px',
-              backgroundColor: '#282828',
-              color: '#ffffff',
-              border: '1px solid #3e3e3e',
-              borderRadius: '500px',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              transition: 'background-color 0.15s, border-color 0.15s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#333333';
-              e.currentTarget.style.borderColor = '#666666';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#282828';
-              e.currentTarget.style.borderColor = '#3e3e3e';
-            }}
+            className="musick-btn-secondary"
           >
-            <span>+</span> Playlist Baru
+            <PlusIcon size={15} />
+            <span>Playlist Baru</span>
           </button>
         </div>
 
         {playlists.length === 0 ? (
           <div
             id="empty-playlist-state"
+            className="musick-card"
             style={{
-              backgroundColor: '#181818',
-              borderRadius: '8px',
-              padding: '40px 24px',
+              padding: '36px 24px',
               textAlign: 'center',
-              border: '1px solid #282828',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -324,47 +276,37 @@ export const HomePage: React.FC = () => {
           >
             <div
               style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '50%',
-                backgroundColor: '#242424',
+                width: '52px',
+                height: '52px',
+                borderRadius: 'var(--radius-md)',
+                backgroundColor: 'var(--bg-elevated)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '28px',
+                color: 'var(--text-muted)',
               }}
             >
-              📁
+              <PlaylistIcon size={24} />
             </div>
 
             <div>
-              <h4 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px 0', color: '#ffffff' }}>
+              <h4 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 6px 0', color: 'var(--text-primary)' }}>
                 Belum Ada Playlist
               </h4>
-              <p style={{ margin: 0, color: '#888888', fontSize: '13px', maxWidth: '420px', lineHeight: '1.5' }}>
-                Buat playlist pertamamu untuk mengumpulkan dan mengatur lagu-lagu favorit.
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '13px', maxWidth: '420px', lineHeight: 1.5 }}>
+                Buat playlist pertama Anda untuk mengumpulkan dan mengatur lagu favorit.
               </p>
             </div>
 
             <button
               id="btn-empty-create-playlist"
+              type="button"
               onClick={() => setIsCreatePlaylistOpen(true)}
-              style={{
-                marginTop: '6px',
-                padding: '10px 24px',
-                backgroundColor: '#1db954',
-                color: '#000000',
-                fontWeight: 700,
-                fontSize: '13px',
-                borderRadius: '500px',
-                border: 'none',
-                cursor: 'pointer',
-                transition: 'background-color 0.15s',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1ed760')}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#1db954')}
+              className="musick-btn-primary"
+              style={{ marginTop: '4px' }}
             >
-              + Buat Playlist
+              <PlusIcon size={15} />
+              <span>Buat Playlist</span>
             </button>
           </div>
         ) : (
@@ -372,72 +314,48 @@ export const HomePage: React.FC = () => {
             id="grid-home-playlists"
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-              gap: '16px',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+              gap: '12px',
             }}
           >
             {playlists.map((playlist) => (
-              <div
+              <button
                 key={playlist.id}
                 id={`home-playlist-card-${playlist.id}`}
+                type="button"
+                className="musick-card musick-card-interactive"
                 onClick={() => navigateToPlaylist(playlist.id)}
                 style={{
-                  backgroundColor: '#181818',
-                  borderRadius: '8px',
                   padding: '14px',
-                  cursor: 'pointer',
-                  transition: 'background-color 0.2s, transform 0.15s',
-                  border: '1px solid #242424',
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#282828';
-                  e.currentTarget.style.transform = 'translateY(-2px)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = '#181818';
-                  e.currentTarget.style.transform = 'translateY(0)';
+                  alignItems: 'center',
+                  gap: '14px',
+                  textAlign: 'left',
+                  width: '100%',
                 }}
               >
                 <div
                   style={{
-                    width: '100%',
-                    paddingTop: '100%',
-                    position: 'relative',
-                    borderRadius: '6px',
-                    overflow: 'hidden',
-                    backgroundColor: '#242424',
+                    width: '48px',
+                    height: '48px',
+                    borderRadius: 'var(--radius-sm)',
+                    backgroundColor: 'var(--bg-elevated)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    color: 'var(--accent-text)',
+                    flexShrink: 0,
                   }}
                 >
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      height: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '42px',
-                      color: '#444444',
-                    }}
-                  >
-                    🎶
-                  </div>
+                  <PlaylistIcon size={22} />
                 </div>
 
-                <div>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div
                     style={{
                       fontSize: '14px',
-                      fontWeight: 700,
-                      color: '#ffffff',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -446,17 +364,11 @@ export const HomePage: React.FC = () => {
                   >
                     {playlist.name}
                   </div>
-                  <div
-                    style={{
-                      fontSize: '12px',
-                      color: '#888888',
-                      marginTop: '4px',
-                    }}
-                  >
+                  <div className="musick-tabular" style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '3px' }}>
                     {playlist.trackCount || 0} lagu
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}

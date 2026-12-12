@@ -18,6 +18,7 @@ interface PlayerContextValue {
   previous: () => void;
   next: () => void;
   setQueue: (tracks: readonly Track[], startIndex?: number, options?: { deduplicate?: boolean }) => void;
+  replaceUpcomingQueue: (expectedTrackId: string, upcomingTracks: readonly Track[]) => void;
   playTrack: (track: Track, queueContext?: readonly Track[]) => void;
   retryPlay: () => void;
   showToast: (msg: string) => void;
@@ -32,6 +33,8 @@ interface PlayerContextValue {
   reorderQueue: (fromIndex: number, toIndex: number) => Promise<void>;
   isQueueOpen: boolean;
   setIsQueueOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  isLyricsOpen: boolean;
+  setIsLyricsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleQueueOpen: () => void;
   pendingDuplicateQueue: { track: Track; action: 'add' | 'next' } | null;
   confirmDuplicateQueue: () => void;
@@ -51,6 +54,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [state, setState] = useState<PlayerState>(machine.getState());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isQueueOpen, setIsQueueOpen] = useState(false);
+  const [isLyricsOpen, setIsLyricsOpen] = useState(false);
   const [pendingDuplicateQueue, setPendingDuplicateQueue] = useState<{ track: Track; action: 'add' | 'next' } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -650,6 +654,9 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       machine.setQueue(tracks, startIndex, 'user_click', options);
     },
+    replaceUpcomingQueue: (expectedTrackId: string, upcomingTracks: readonly Track[]) => {
+      machine.replaceUpcomingQueue(expectedTrackId, upcomingTracks);
+    },
     playTrack: (track: Track, queueContext?: readonly Track[]) => {
       hasUserInteractedRef.current = true;
       console.log(`[PlaybackTrace] Action=CLICKED, videoId=${track.sourceId || track.id}, title=${track.title}`);
@@ -678,6 +685,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     reorderQueue,
     isQueueOpen,
     setIsQueueOpen,
+    isLyricsOpen,
+    setIsLyricsOpen,
     toggleQueueOpen,
     pendingDuplicateQueue,
     confirmDuplicateQueue,

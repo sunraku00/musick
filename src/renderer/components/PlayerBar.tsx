@@ -3,6 +3,19 @@ import { usePlayer } from '../contexts/PlayerContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import { ID_STRINGS } from '../../shared/i18n/id';
 import { AddToPlaylistModal } from './PlaylistModal';
+import {
+  HeartIcon,
+  LyricsIcon,
+  MusicNoteIcon,
+  NextIcon,
+  PauseIcon,
+  PlayIcon,
+  PlusIcon,
+  PrevIcon,
+  QueueIcon,
+  ShuffleIcon,
+  VolumeIcon,
+} from './Icons';
 
 function formatTime(seconds: number): string {
   if (isNaN(seconds) || seconds < 0) return '0:00';
@@ -11,29 +24,8 @@ function formatTime(seconds: number): string {
   return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
-const ShuffleIcon: React.FC<{ size?: number; color?: string }> = ({ size = 18, color = 'currentColor' }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke={color}
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    style={{ display: 'block' }}
-  >
-    <polyline points="16 3 21 3 21 8" />
-    <line x1="4" y1="20" x2="21" y2="3" />
-    <polyline points="21 16 21 21 16 21" />
-    <line x1="15" y1="15" x2="21" y2="21" />
-    <line x1="4" y1="4" x2="9" y2="9" />
-  </svg>
-);
-
-const RepeatIcon: React.FC<{ size?: number; color?: string; mode: 'off' | 'all' | 'one' }> = ({
-  size = 18,
-  color = 'currentColor',
+const RepeatModeIcon: React.FC<{ size?: number; mode: 'off' | 'all' | 'one' }> = ({
+  size = 17,
   mode,
 }) => (
   <svg
@@ -41,10 +33,11 @@ const RepeatIcon: React.FC<{ size?: number; color?: string; mode: 'off' | 'all' 
     height={size}
     viewBox="0 0 24 24"
     fill="none"
-    stroke={color}
-    strokeWidth="2.2"
+    stroke="currentColor"
+    strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
+    aria-hidden="true"
     style={{ display: 'block', overflow: 'visible' }}
   >
     <polyline points="17 1 21 5 17 9" />
@@ -55,7 +48,7 @@ const RepeatIcon: React.FC<{ size?: number; color?: string; mode: 'off' | 'all' 
       <text
         x="12"
         y="14.5"
-        fill={color}
+        fill="currentColor"
         stroke="none"
         fontSize="10"
         fontWeight="800"
@@ -84,6 +77,8 @@ export const PlayerBar: React.FC = () => {
     toggleShuffle,
     toggleQueueOpen,
     isQueueOpen,
+    isLyricsOpen,
+    setIsLyricsOpen,
   } = usePlayer();
   const { isLiked: checkLiked, toggleLike } = useLibrary();
   const { currentTrack, status, positionSec, durationSec, volume, isMuted, error } = state;
@@ -106,21 +101,9 @@ export const PlayerBar: React.FC = () => {
   const effectiveDuration = durationSec || currentTrack?.durationSec || 0;
 
   return (
-    <footer
-      style={{
-        height: '84px',
-        backgroundColor: '#181818',
-        borderTop: '1px solid #282828',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0 20px',
-        userSelect: 'none',
-        zIndex: 100,
-      }}
-    >
-      {/* Kiri: Info Lagu & Tombol Like/Playlist */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', width: '320px', minWidth: '180px' }}>
+    <footer className="musick-player-bar" aria-label="Kontrol Pemutar Musik">
+      {/* Kiri: Info Lagu & Aksi Cepat */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 260px', maxWidth: '340px', minWidth: '160px' }}>
         {currentTrack?.coverUrl ? (
           <img
             src={currentTrack.coverUrl}
@@ -129,30 +112,31 @@ export const PlayerBar: React.FC = () => {
             decoding="async"
             width={52}
             height={52}
-            style={{ width: '52px', height: '52px', borderRadius: '4px', objectFit: 'cover' }}
+            style={{ width: '52px', height: '52px', borderRadius: 'var(--radius-sm)', objectFit: 'cover', flexShrink: 0 }}
           />
         ) : (
           <div
             style={{
               width: '52px',
               height: '52px',
-              borderRadius: '4px',
-              backgroundColor: '#282828',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#777777',
-              fontSize: '20px',
+              color: 'var(--text-muted)',
+              flexShrink: 0,
             }}
           >
-            🎵
+            <MusicNoteIcon size={20} />
           </div>
         )}
 
-        <div style={{ overflow: 'hidden', flex: 1 }}>
+        <div style={{ overflow: 'hidden', flex: 1, minWidth: 0 }}>
           <div
             style={{
-              color: '#ffffff',
+              color: 'var(--text-primary)',
               fontSize: '13px',
               fontWeight: 600,
               whiteSpace: 'nowrap',
@@ -168,14 +152,17 @@ export const PlayerBar: React.FC = () => {
               {currentTrack?.title || ID_STRINGS.player.unknownTitle}
             </span>
             {status === 'loading' && (
-              <span id="playerbar-loading-badge" style={{ fontSize: '11px', color: '#1db954', fontWeight: 500, flexShrink: 0 }}>
-                ⏳ Memuat...
+              <span
+                id="playerbar-loading-badge"
+                style={{ fontSize: '11px', color: 'var(--accent-text)', fontWeight: 600, flexShrink: 0 }}
+              >
+                Memuat...
               </span>
             )}
           </div>
           <div
             style={{
-              color: '#b3b3b3',
+              color: 'var(--text-secondary)',
               fontSize: '12px',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
@@ -187,20 +174,34 @@ export const PlayerBar: React.FC = () => {
             {currentTrack?.artists?.map((a) => a.name).join(', ') || ID_STRINGS.player.unknownArtist}
           </div>
           {status === 'error' && error && (
-            <div id="playerbar-error-badge" style={{ color: '#ff6b6b', fontSize: '11px', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>{error.message}</span>
+            <div
+              id="playerbar-error-badge"
+              style={{
+                color: 'var(--danger)',
+                fontSize: '11px',
+                marginTop: '2px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {error.message}
+              </span>
               <button
                 id="btn-retry-playback"
+                type="button"
                 onClick={retryPlay}
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#1db954',
+                  color: 'var(--accent-text)',
                   fontSize: '11px',
                   fontWeight: 600,
                   cursor: 'pointer',
                   textDecoration: 'underline',
                   padding: 0,
+                  flexShrink: 0,
                 }}
               >
                 Coba lagi
@@ -210,41 +211,29 @@ export const PlayerBar: React.FC = () => {
         </div>
 
         {currentTrack && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
             <button
               id="btn-player-like"
+              type="button"
+              className="musick-icon-btn"
               title={isCurrentTrackLiked ? 'Hapus dari Lagu Disukai' : 'Suka lagu ini'}
+              aria-label={isCurrentTrackLiked ? 'Hapus dari Lagu Disukai' : 'Suka lagu ini'}
+              aria-pressed={isCurrentTrackLiked}
               onClick={handleToggleLike}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: isCurrentTrackLiked ? '#e2264d' : '#888888',
-                fontSize: '16px',
-                cursor: 'pointer',
-                padding: '4px',
-                transition: 'transform 0.1s, color 0.15s',
-              }}
+              style={{ color: isCurrentTrackLiked ? 'var(--liked)' : 'var(--text-secondary)' }}
             >
-              {isCurrentTrackLiked ? '❤️' : '🤍'}
+              <HeartIcon size={17} filled={isCurrentTrackLiked} />
             </button>
 
             <button
               id="btn-add-to-playlist"
-              className="btn-add-to-playlist"
+              type="button"
+              className="btn-add-to-playlist musick-icon-btn"
               title="Tambah ke Playlist"
+              aria-label="Tambah ke Playlist"
               onClick={() => setIsPlaylistModalOpen(true)}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#888888',
-                fontSize: '15px',
-                cursor: 'pointer',
-                padding: '4px',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
             >
-              ➕
+              <PlusIcon size={17} />
             </button>
           </div>
         )}
@@ -257,15 +246,18 @@ export const PlayerBar: React.FC = () => {
           flexDirection: 'column',
           alignItems: 'center',
           gap: '6px',
-          width: '45%',
-          maxWidth: '560px',
+          flex: '1 1 320px',
+          maxWidth: '520px',
+          minWidth: '220px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           {/* Tombol Acak (Shuffle) */}
           <button
             id="btn-shuffle"
+            type="button"
             onClick={toggleShuffle}
+            aria-pressed={state.isShuffled}
             aria-label={
               state.isShuffled
                 ? 'Acak: Aktif. Klik untuk mematikan'
@@ -277,37 +269,30 @@ export const PlayerBar: React.FC = () => {
                 : 'Acak: Nonaktif. Klik untuk mengaktifkan acak lagu'
             }
             style={{
-              background: state.isShuffled ? 'rgba(29, 185, 84, 0.15)' : 'transparent',
-              border: 'none',
-              color: state.isShuffled ? '#1db954' : '#a0a0a0',
+              background: state.isShuffled ? 'var(--accent-soft)' : 'transparent',
+              border: state.isShuffled ? '1px solid var(--accent-text)' : '1px solid transparent',
+              color: state.isShuffled ? 'var(--accent-text)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              padding: '6px 8px',
-              borderRadius: '6px',
+              minWidth: '38px',
+              minHeight: '36px',
+              padding: '5px 8px',
+              borderRadius: 'var(--radius-sm)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '2px',
-              transition: 'all 0.15s ease',
-            }}
-            onMouseEnter={(e) => {
-              if (!state.isShuffled) e.currentTarget.style.color = '#ffffff';
-              else e.currentTarget.style.backgroundColor = 'rgba(29, 185, 84, 0.25)';
-            }}
-            onMouseLeave={(e) => {
-              if (!state.isShuffled) e.currentTarget.style.color = '#a0a0a0';
-              else e.currentTarget.style.backgroundColor = 'rgba(29, 185, 84, 0.15)';
+              gap: '3px',
+              transition: 'background-color 0.14s ease, color 0.14s ease',
             }}
           >
-            <ShuffleIcon color={state.isShuffled ? '#1db954' : undefined} />
+            <ShuffleIcon size={16} />
             <span
               style={{
                 width: '4px',
                 height: '4px',
                 borderRadius: '50%',
-                backgroundColor: '#1db954',
+                backgroundColor: 'var(--accent-text)',
                 opacity: state.isShuffled ? 1 : 0,
-                transition: 'opacity 0.15s ease',
               }}
             />
           </button>
@@ -315,90 +300,79 @@ export const PlayerBar: React.FC = () => {
           {/* Tombol Sebelumnya */}
           <button
             id="btn-previous"
+            type="button"
+            className="musick-icon-btn"
             onClick={previous}
             disabled={!currentTrack}
             aria-label={ID_STRINGS.player.previous}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: currentTrack ? '#b3b3b3' : '#555555',
-              fontSize: '18px',
-              cursor: currentTrack ? 'pointer' : 'default',
-              padding: '6px',
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => {
-              if (currentTrack) e.currentTarget.style.color = '#ffffff';
-            }}
-            onMouseLeave={(e) => {
-              if (currentTrack) e.currentTarget.style.color = '#b3b3b3';
-            }}
+            title={ID_STRINGS.player.previous}
           >
-            ⏮
+            <PrevIcon size={18} />
           </button>
 
-          {/* Tombol Putar / Jeda / Batal Memuat */}
+          {/* Tombol Putar / Jeda (Focal Point Utama) */}
           <button
             id="btn-play-pause"
+            type="button"
             onClick={() => {
               if (status === 'loading') {
-                pause(); // Batalkan pemuatan
+                pause();
               } else {
                 togglePlay();
               }
             }}
             disabled={!currentTrack && state.queue.length === 0}
-            aria-label={status === 'loading' ? 'Batalkan pemuatan' : isPlaying ? ID_STRINGS.player.pause : ID_STRINGS.player.play}
+            aria-label={
+              status === 'loading'
+                ? 'Batalkan pemuatan'
+                : isPlaying
+                ? ID_STRINGS.player.pause
+                : ID_STRINGS.player.play
+            }
             title={status === 'loading' ? 'Klik untuk membatalkan pemuatan' : isPlaying ? 'Jeda' : 'Putar'}
             style={{
-              width: '38px',
-              height: '38px',
+              width: '42px',
+              height: '42px',
               borderRadius: '50%',
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--accent)',
               border: 'none',
-              color: '#000000',
-              fontSize: '16px',
+              color: 'var(--accent-ink)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              cursor: currentTrack || state.queue.length > 0 ? 'pointer' : 'default',
-              transition: 'transform 0.1s, background-color 0.15s',
+              cursor: currentTrack || state.queue.length > 0 ? 'pointer' : 'not-allowed',
+              opacity: currentTrack || state.queue.length > 0 ? 1 : 0.4,
+              transition: 'background-color 0.14s ease, transform 0.12s ease',
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.06)')}
-            onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
           >
-            {status === 'loading' ? '⏳' : isPlaying ? '⏸' : '▶'}
+            {status === 'loading' ? (
+              <span style={{ fontSize: '12px', fontWeight: 700 }}>...</span>
+            ) : isPlaying ? (
+              <PauseIcon size={18} />
+            ) : (
+              <PlayIcon size={18} />
+            )}
           </button>
 
           {/* Tombol Berikutnya */}
           <button
             id="btn-next"
+            type="button"
+            className="musick-icon-btn"
             onClick={next}
             disabled={!currentTrack}
             aria-label={ID_STRINGS.player.next}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: currentTrack ? '#b3b3b3' : '#555555',
-              fontSize: '18px',
-              cursor: currentTrack ? 'pointer' : 'default',
-              padding: '6px',
-              transition: 'color 0.15s',
-            }}
-            onMouseEnter={(e) => {
-              if (currentTrack) e.currentTarget.style.color = '#ffffff';
-            }}
-            onMouseLeave={(e) => {
-              if (currentTrack) e.currentTarget.style.color = '#b3b3b3';
-            }}
+            title={ID_STRINGS.player.next}
           >
-            ⏭
+            <NextIcon size={18} />
           </button>
 
           {/* Tombol Ulang (Repeat) */}
           <button
             id="btn-repeat"
+            type="button"
             onClick={cycleRepeatMode}
+            aria-pressed={state.repeatMode !== 'off'}
             aria-label={
               state.repeatMode === 'off'
                 ? 'Ulang: Nonaktif. Klik untuk mengulang semua'
@@ -414,50 +388,45 @@ export const PlayerBar: React.FC = () => {
                 : 'Ulang: Satu lagu aktif. Klik untuk mematikan ulang'
             }
             style={{
-              background: state.repeatMode !== 'off' ? 'rgba(29, 185, 84, 0.15)' : 'transparent',
-              border: 'none',
-              color: state.repeatMode !== 'off' ? '#1db954' : '#a0a0a0',
+              background: state.repeatMode !== 'off' ? 'var(--accent-soft)' : 'transparent',
+              border: state.repeatMode !== 'off' ? '1px solid var(--accent-text)' : '1px solid transparent',
+              color: state.repeatMode !== 'off' ? 'var(--accent-text)' : 'var(--text-secondary)',
               cursor: 'pointer',
-              padding: '6px 8px',
-              borderRadius: '6px',
+              minWidth: '38px',
+              minHeight: '36px',
+              padding: '5px 8px',
+              borderRadius: 'var(--radius-sm)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '2px',
-              transition: 'all 0.15s ease',
-            }}
-            onMouseEnter={(e) => {
-              if (state.repeatMode === 'off') e.currentTarget.style.color = '#ffffff';
-              else e.currentTarget.style.backgroundColor = 'rgba(29, 185, 84, 0.25)';
-            }}
-            onMouseLeave={(e) => {
-              if (state.repeatMode === 'off') e.currentTarget.style.color = '#a0a0a0';
-              else e.currentTarget.style.backgroundColor = 'rgba(29, 185, 84, 0.15)';
+              gap: '3px',
+              transition: 'background-color 0.14s ease, color 0.14s ease',
             }}
           >
-            <RepeatIcon mode={state.repeatMode} color={state.repeatMode !== 'off' ? '#1db954' : undefined} />
+            <RepeatModeIcon mode={state.repeatMode} />
             <span
               style={{
                 width: '4px',
                 height: '4px',
                 borderRadius: '50%',
-                backgroundColor: '#1db954',
+                backgroundColor: 'var(--accent-text)',
                 opacity: state.repeatMode !== 'off' ? 1 : 0,
-                transition: 'opacity 0.15s ease',
               }}
             />
           </button>
         </div>
 
-        {/* Track Bar (Scrubber) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
-          <span style={{ fontSize: '11px', color: '#b3b3b3', width: '38px', textAlign: 'right' }}>
+        {/* Bilah Posisi Lagu */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
+          <span className="musick-tabular" style={{ fontSize: '11px', color: 'var(--text-muted)', width: '38px', textAlign: 'right' }}>
             {formatTime(positionSec)}
           </span>
 
           <input
             type="range"
+            className="musick-range"
+            aria-label="Posisi lagu"
             min={0}
             max={effectiveDuration || 100}
             value={positionSec}
@@ -465,82 +434,78 @@ export const PlayerBar: React.FC = () => {
             disabled={!currentTrack}
             style={{
               flex: 1,
-              height: '4px',
-              appearance: 'none',
-              backgroundColor: '#4d4d4d',
-              borderRadius: '2px',
-              outline: 'none',
+              accentColor: 'var(--accent-text)',
               cursor: currentTrack ? 'pointer' : 'default',
-              accentColor: '#1db954',
             }}
           />
 
-          <span style={{ fontSize: '11px', color: '#b3b3b3', width: '38px' }}>
+          <span className="musick-tabular" style={{ fontSize: '11px', color: 'var(--text-muted)', width: '38px' }}>
             {formatTime(effectiveDuration)}
           </span>
         </div>
       </div>
 
-      {/* Kanan: Kontrol Volume */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '180px', justifyContent: 'flex-end' }}>
+      {/* Kanan: Volume & Panel Antrean */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '0 1 190px', justifyContent: 'flex-end' }}>
         <button
+          type="button"
+          className="musick-icon-btn"
           onClick={toggleMute}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#b3b3b3',
-            fontSize: '16px',
-            cursor: 'pointer',
-            padding: '4px',
-          }}
+          aria-label={isMuted ? 'Nyalakan suara' : 'Bisukan suara'}
           title={isMuted ? 'Nyalakan Suara (M)' : 'Bisukan Suara (M)'}
         >
-          {isMuted || volume === 0 ? '🔇' : volume < 0.5 ? '🔉' : '🔊'}
+          <VolumeIcon size={17} muted={isMuted || volume === 0} low={volume > 0 && volume < 0.5} />
         </button>
 
         <input
           type="range"
+          className="musick-range"
+          aria-label="Volume suara"
           min={0}
           max={1}
           step={0.01}
           value={isMuted ? 0 : volume}
           onChange={(e) => setVolume(Number(e.target.value))}
-          style={{
-            width: '90px',
-            height: '4px',
-            appearance: 'none',
-            backgroundColor: '#4d4d4d',
-            borderRadius: '2px',
-            outline: 'none',
-            cursor: 'pointer',
-            accentColor: '#1db954',
-          }}
+          style={{ width: '88px', accentColor: 'var(--accent-text)' }}
         />
 
-        {/* Tombol Toggle Panel Antrean */}
         <button
-          id="btn-toggle-queue"
-          onClick={toggleQueueOpen}
-          aria-label="Antrean Pemutaran"
-          title="Buka/Tutup Antrean Pemutaran"
+          id="btn-toggle-lyrics"
+          type="button"
+          className="musick-icon-btn"
+          onClick={() => {
+            const next = !isLyricsOpen;
+            setIsLyricsOpen(next);
+            if (next && isQueueOpen) toggleQueueOpen();
+          }}
+          aria-label="Lirik Lagu"
+          aria-expanded={isLyricsOpen}
+          title="Buka/Tutup Lirik Lagu"
           style={{
-            background: 'none',
-            border: 'none',
-            color: isQueueOpen ? '#1db954' : '#b3b3b3',
-            fontSize: '16px',
-            cursor: 'pointer',
-            padding: '6px',
-            marginLeft: '4px',
-            transition: 'color 0.15s, transform 0.1s',
-          }}
-          onMouseEnter={(e) => {
-            if (!isQueueOpen) e.currentTarget.style.color = '#ffffff';
-          }}
-          onMouseLeave={(e) => {
-            if (!isQueueOpen) e.currentTarget.style.color = '#b3b3b3';
+            color: isLyricsOpen ? 'var(--accent-text)' : 'var(--text-secondary)',
+            backgroundColor: isLyricsOpen ? 'var(--accent-soft)' : 'transparent',
           }}
         >
-          📑
+          <LyricsIcon size={18} />
+        </button>
+
+        <button
+          id="btn-toggle-queue"
+          type="button"
+          className="musick-icon-btn"
+          onClick={() => {
+            if (!isQueueOpen && isLyricsOpen) setIsLyricsOpen(false);
+            toggleQueueOpen();
+          }}
+          aria-label="Antrean Pemutaran"
+          aria-expanded={isQueueOpen}
+          title="Buka/Tutup Antrean Pemutaran"
+          style={{
+            color: isQueueOpen ? 'var(--accent-text)' : 'var(--text-secondary)',
+            backgroundColor: isQueueOpen ? 'var(--accent-soft)' : 'transparent',
+          }}
+        >
+          <QueueIcon size={18} />
         </button>
       </div>
 

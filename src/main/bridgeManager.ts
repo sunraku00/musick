@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as readline from 'readline';
 import { fileURLToPath } from 'url';
 import { MusicSourceError } from '../shared/errors';
-import type { Album, Artist, SearchResult, StreamInfo, Track } from '../shared/types';
+import type { Album, Artist, LyricsCandidate, LyricsResult, SearchResult, StreamInfo, Track } from '../shared/types';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -477,6 +477,30 @@ export class BridgeManager {
 
   async getAlbum(sourceId: string): Promise<Album> {
     return this.call<Album>('album', { sourceId });
+  }
+
+  async getLyrics(sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult> {
+    return this.call<LyricsResult>('lyrics', { sourceId, title, artist, durationSec }, 18000);
+  }
+
+  async searchLyricsCandidates(query: string): Promise<LyricsCandidate[]> {
+    const res = await this.call<{ candidates?: LyricsCandidate[] }>('search_lyrics', { query }, 10000);
+    return Array.isArray(res?.candidates) ? res.candidates : [];
+  }
+
+  async getRelatedTracks(sourceId: string): Promise<Track[]> {
+    const res = await this.call<{ tracks?: Track[] }>('related_tracks', { sourceId }, 10000);
+    return Array.isArray(res?.tracks) ? res.tracks : [];
+  }
+
+  async isFullscreenAppActive(): Promise<boolean> {
+    if (!this.isRunning() || process.platform !== 'win32') return false;
+    try {
+      const res = await this.call<{ isFullscreen: boolean }>('is_fullscreen', {}, 2000);
+      return Boolean(res?.isFullscreen);
+    } catch {
+      return false;
+    }
   }
 
   async resolveStream(sourceId: string): Promise<StreamInfo> {

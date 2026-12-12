@@ -91,3 +91,48 @@ export interface PlaylistTrackItem extends Track {
 export interface PlaylistDetails extends Playlist {
   readonly tracks: readonly PlaylistTrackItem[];
 }
+
+export interface LyricsLine {
+  readonly text: string;
+  readonly startMs: number;
+  readonly endMs: number;
+}
+
+export interface LyricsResult {
+  readonly available: boolean;
+  readonly hasTimestamps: boolean;
+  readonly lines: readonly LyricsLine[];
+  readonly text: string;
+  readonly source: string | null;
+}
+
+export interface LyricsCandidate {
+  readonly id?: number;
+  readonly trackName: string;
+  readonly artistName: string;
+  readonly albumName?: string;
+  readonly durationSec: number;
+  readonly hasTimestamps: boolean;
+  readonly lines: readonly LyricsLine[];
+  readonly text: string;
+  readonly source: string;
+}
+
+export interface SavedTrackLyrics {
+  readonly sourceId: string;
+  readonly hasCustom: boolean;
+  readonly lyrics: LyricsResult | null;
+  readonly offsetMs: number;
+}
+
+export interface FloatingLyricsPayload {
+  readonly visible: boolean;
+  readonly title: string;
+  readonly artist: string;
+  readonly coverUrl?: string;
+  readonly currentLine: string;
+  readonly nextLine: string;
+  readonly activeWords: number;
+  readonly totalWords: number;
+  readonly theme: 'dark' | 'light';
+}

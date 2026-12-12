@@ -1,4 +1,4 @@
-import { app, BrowserWindow, protocol, net, powerMonitor, powerSaveBlocker } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, net, powerMonitor, powerSaveBlocker, screen } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -7,6 +7,8 @@ import { SourceManager, registerIpcHandlers } from './ipcHandlers';
 import { setupSecurityPolicies } from './security';
 import { DatabaseService } from './db/database';
 import { checkProfileSafety } from './securityProfileGuard';
+import { IPC_CHANNELS } from '../shared/ipc';
+import type { FloatingLyricsPayload } from '../shared/types';
 
 declare const __COMMIT_HASH__: string;
 
@@ -35,6 +37,10 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
+let overlayWindow: BrowserWindow | null = null;
+let lastOverlayPayload: FloatingLyricsPayload | null = null;
+let isFullscreenBlocked = false;
+let fullscreenPollTimer: NodeJS.Timeout | null = null;
 let dbService: DatabaseService | null = null;
 let activeBlockerId: number | null = null;
 let lastIsPlaying = false;
@@ -116,10 +122,134 @@ function createWindow(): void {
     mainWindow.loadURL('app://musick/index.html');
   }
 
+  mainWindow.on('minimize', () => {
+    startFullscreenMonitor();
+    mainWindow?.webContents.send(IPC_CHANNELS.WINDOW_MINIMIZED_CHANGED, true);
+  });
+
+  const handleUnminimize = () => {
+    stopFullscreenMonitor();
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.hide();
+    }
+    mainWindow?.webContents.send(IPC_CHANNELS.WINDOW_MINIMIZED_CHANGED, false);
+  };
+
+  mainWindow.on('restore', handleUnminimize);
+  mainWindow.on('show', handleUnminimize);
+
   mainWindow.on('closed', () => {
+    stopFullscreenMonitor();
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.destroy();
+    }
+    overlayWindow = null;
     mainWindow = null;
   });
 }
+
+function startFullscreenMonitor(): void {
+  if (fullscreenPollTimer) return;
+  const check = async () => {
+    const blocked = await bridgeManager.isFullscreenAppActive();
+    isFullscreenBlocked = blocked;
+    if (blocked && overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+      overlayWindow.hide();
+    }
+  };
+  void check();
+  fullscreenPollTimer = setInterval(() => {
+    void check();
+  }, 1500);
+}
+
+function stopFullscreenMonitor(): void {
+  if (fullscreenPollTimer) {
+    clearInterval(fullscreenPollTimer);
+    fullscreenPollTimer = null;
+  }
+  isFullscreenBlocked = false;
+}
+
+function getOverlayBounds() {
+  const display = screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const width = Math.min(820, Math.max(400, area.width - 40));
+  const height = 44;
+  const x = Math.round(area.x + (area.width - width) / 2);
+  const y = area.y;
+  return { x, y, width, height };
+}
+
+function ensureOverlayWindow(): BrowserWindow {
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    return overlayWindow;
+  }
+  const bounds = getOverlayBounds();
+  overlayWindow = new BrowserWindow({
+    ...bounds,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    resizable: false,
+    movable: false,
+    hasShadow: false,
+    show: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(__dirname, '../preload/index.cjs'),
+    },
+  });
+
+  // Click-through total agar tidak pernah mengganggu pekerjaan/klik pengguna di aplikasi lain
+  overlayWindow.setIgnoreMouseEvents(true);
+  overlayWindow.setAlwaysOnTop(true, 'floating');
+  setupSecurityPolicies(overlayWindow);
+
+  const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devServerUrl) {
+    overlayWindow.loadURL(`${devServerUrl}?overlay=lyrics`);
+  } else {
+    overlayWindow.loadURL('app://musick/index.html?overlay=lyrics');
+  }
+
+  overlayWindow.webContents.once('did-finish-load', () => {
+    if (lastOverlayPayload && overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.webContents.send(IPC_CHANNELS.OVERLAY_LYRICS_DATA, lastOverlayPayload);
+    }
+  });
+
+  overlayWindow.on('closed', () => {
+    overlayWindow = null;
+  });
+
+  return overlayWindow;
+}
+
+ipcMain.on(IPC_CHANNELS.OVERLAY_LYRICS_UPDATE, (_event, payload: FloatingLyricsPayload) => {
+  lastOverlayPayload = payload;
+  if (!payload?.visible || isFullscreenBlocked || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isMinimized()) {
+    if (overlayWindow && !overlayWindow.isDestroyed() && overlayWindow.isVisible()) {
+      overlayWindow.hide();
+    }
+    return;
+  }
+
+  const win = ensureOverlayWindow();
+  const bounds = getOverlayBounds();
+  win.setBounds(bounds);
+  if (!win.isVisible()) {
+    win.showInactive();
+  }
+  if (!win.webContents.isLoading()) {
+    win.webContents.send(IPC_CHANNELS.OVERLAY_LYRICS_DATA, payload);
+  }
+});
 
 // Single-instance lock sesuai PRD Bagian 11
 app.setName('Musick');

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import type { Track } from '../../shared/types';
 import { useLibrary } from '../contexts/LibraryContext';
 import { usePlayer } from '../contexts/PlayerContext';
+import { HeartIcon, MusicNoteIcon, PlayIcon, PlayNextIcon, PlusIcon, QueueIcon } from './Icons';
 
 interface VirtualizedTrackListProps {
   tracks: readonly Track[];
@@ -32,12 +33,8 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
     setScrollTop(e.currentTarget.scrollTop);
   };
 
-  // Hitung rentang index yang terlihat (buffer 4 item di atas dan bawah)
   const startIndex = Math.max(0, Math.floor(scrollTop / itemHeight) - 4);
-  const endIndex = Math.min(
-    totalCount - 1,
-    Math.floor((scrollTop + viewportHeight) / itemHeight) + 4
-  );
+  const endIndex = Math.min(totalCount - 1, Math.floor((scrollTop + viewportHeight) / itemHeight) + 4);
 
   const visibleTracks = [];
   for (let i = startIndex; i <= endIndex; i++) {
@@ -66,40 +63,38 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
         {visibleTracks.map(({ track, index }) => {
           if (!track) return null;
           const isCurrent = currentTrackId === track.id;
+          const liked = isLiked(track.id);
           const topPos = index * itemHeight;
 
           return (
             <div
               key={track.id || index}
               data-track-row={track.id}
-              className="track-row album-track-row"
+              className={`track-row album-track-row musick-track-row${isCurrent ? ' is-current' : ''}`}
+              tabIndex={0}
               onClick={() => onTrackClick(track, index)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onTrackClick(track, index);
+                }
+              }}
               style={{
                 position: 'absolute',
                 top: `${topPos}px`,
                 left: 0,
                 right: 0,
                 height: `${itemHeight}px`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0 16px',
-                borderRadius: '6px',
-                backgroundColor: isCurrent ? '#282828' : 'transparent',
-                cursor: 'pointer',
-                transition: 'background-color 0.1s',
-                boxSizing: 'border-box',
-              }}
-              onMouseEnter={(e) => {
-                if (!isCurrent) e.currentTarget.style.backgroundColor = '#181818';
-              }}
-              onMouseLeave={(e) => {
-                if (!isCurrent) e.currentTarget.style.backgroundColor = 'transparent';
+                minHeight: `${itemHeight}px`,
+                padding: '0 12px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: 0 }}>
-                <span style={{ fontSize: '13px', color: isCurrent ? '#1db954' : '#777777', width: '24px' }}>
-                  {isCurrent ? '▶' : index + 1}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
+                <span
+                  className="musick-tabular"
+                  style={{ fontSize: '13px', color: isCurrent ? 'var(--accent-text)' : 'var(--text-muted)', width: '24px', textAlign: 'center', flexShrink: 0 }}
+                >
+                  {isCurrent ? <PlayIcon size={14} /> : index + 1}
                 </span>
 
                 {track.coverUrl ? (
@@ -110,7 +105,7 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
                     decoding="async"
                     width={40}
                     height={40}
-                    style={{ width: '40px', height: '40px', borderRadius: '4px', objectFit: 'cover' }}
+                    style={{ width: '40px', height: '40px', borderRadius: '4px', objectFit: 'cover', flexShrink: 0 }}
                   />
                 ) : (
                   <div
@@ -118,23 +113,24 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
                       width: '40px',
                       height: '40px',
                       borderRadius: '4px',
-                      backgroundColor: '#282828',
+                      backgroundColor: 'var(--bg-elevated)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#777777',
+                      color: 'var(--text-muted)',
+                      flexShrink: 0,
                     }}
                   >
-                    🎵
+                    <MusicNoteIcon size={17} />
                   </div>
                 )}
 
-                <div style={{ flex: 1, minWidth: 0, paddingRight: '12px' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{
                       fontSize: '14px',
-                      fontWeight: 500,
-                      color: isCurrent ? '#1db954' : '#ffffff',
+                      fontWeight: 600,
+                      color: isCurrent ? 'var(--accent-text)' : 'var(--text-primary)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -145,7 +141,7 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
                   <div
                     style={{
                       fontSize: '12px',
-                      color: '#b3b3b3',
+                      color: 'var(--text-secondary)',
                       marginTop: '2px',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -157,90 +153,63 @@ export const VirtualizedTrackList: React.FC<VirtualizedTrackListProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                 <button
-                  className="btn-play-next"
+                  type="button"
+                  className="btn-play-next musick-icon-btn"
                   title="Putar Berikutnya"
+                  aria-label={`Putar ${track.title} berikutnya`}
                   onClick={(e) => {
                     e.stopPropagation();
                     playNext(track);
                   }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    fontSize: '13px',
-                    color: '#888888',
-                    cursor: 'pointer',
-                    padding: '4px',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
                 >
-                  ⏭
+                  <PlayNextIcon size={15} />
                 </button>
 
                 <button
-                  className="btn-add-to-queue"
+                  type="button"
+                  className="btn-add-to-queue musick-icon-btn"
                   title="Tambah ke Antrean"
+                  aria-label={`Tambah ${track.title} ke antrean`}
                   onClick={(e) => {
                     e.stopPropagation();
                     addToQueue(track);
                   }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    fontSize: '13px',
-                    color: '#888888',
-                    cursor: 'pointer',
-                    padding: '4px',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
                 >
-                  📑
+                  <QueueIcon size={15} />
                 </button>
 
                 {onAddToPlaylist && (
                   <button
-                    className="btn-add-to-playlist"
+                    type="button"
+                    className="btn-add-to-playlist musick-icon-btn"
                     title="Tambah ke Playlist"
+                    aria-label={`Tambah ${track.title} ke playlist`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onAddToPlaylist(track);
                     }}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      fontSize: '14px',
-                      color: '#888888',
-                      cursor: 'pointer',
-                      padding: '4px',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-                    onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
                   >
-                    ➕
+                    <PlusIcon size={15} />
                   </button>
                 )}
+
                 <button
-                  className="btn-track-like"
-                  title={isLiked(track.id) ? 'Hapus dari Lagu Disukai' : 'Suka lagu ini'}
+                  type="button"
+                  className="btn-track-like musick-icon-btn"
+                  title={liked ? 'Hapus dari Lagu Disukai' : 'Suka lagu ini'}
+                  aria-label={liked ? `Hapus ${track.title} dari Lagu Disukai` : `Suka ${track.title}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleLike(track);
                   }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    fontSize: '14px',
-                    color: isLiked(track.id) ? '#e2264d' : '#888888',
-                    cursor: 'pointer',
-                    padding: '4px',
-                  }}
+                  style={{ color: liked ? 'var(--liked)' : 'var(--text-secondary)' }}
                 >
-                  {isLiked(track.id) ? '❤️' : '🤍'}
+                  <HeartIcon size={15} filled={liked} />
                 </button>
-                <span style={{ fontSize: '12px', color: '#b3b3b3', marginLeft: '6px' }}>
+
+                <span className="musick-tabular" style={{ fontSize: '12px', color: 'var(--text-muted)', width: '40px', textAlign: 'right' }}>
                   {formatDuration(track.durationSec)}
                 </span>
               </div>

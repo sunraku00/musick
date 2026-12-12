@@ -1,0 +1,583 @@
+{
+  "s1_s6": {
+    "app_info": {
+      "version": "0.2.37",
+      "commitHash": "3b82d72",
+      "userDataPath": "C:\\Users\\Asus\\AppData\\Local\\Temp\\musick_verify_s1s6_g460ysgk"
+    },
+    "S1": {
+      "pass": true,
+      "tracks": 8,
+      "elapsed_sec": 2.9
+    },
+    "S2": {
+      "pass": true
+    },
+    "S3": {
+      "pass": true,
+      "tracks": [
+        {
+          "clicked": "1Separuh Nafas [Brutal Maximal] (feat. Virzha & Marcello Tahitoe)Dewa",
+          "playing": "Separuh Nafas [Brutal Maximal] (feat. Virzha & Marcello Tahitoe)",
+          "time": 0.25
+        },
+        {
+          "clicked": "2Laskar Cinta Chapter OneDewa",
+          "playing": "Laskar Cinta Chapter One",
+          "time": 0.24
+        },
+        {
+          "clicked": "3Bukan Cinta Manusia BiasaDewa",
+          "playing": "Bukan Cinta Manusia Biasa",
+          "time": 0.15
+        }
+      ]
+    },
+    "S4": {
+      "pass": true,
+      "expected_sub": "6",
+      "playing": "Aku Milikmu"
+    },
+    "S6": {
+      "pass": true,
+      "liked_before": "0",
+      "liked_after": "1"
+    },
+    "S5": {
+      "pass": true,
+      "startup_paused": true
+    }
+  },
+  "memory": {
+    "A": [
+      {
+        "total_mb": 149.47,
+        "proc_count": 6,
+        "procs": [
+          {
+            "Id": 3396,
+            "Name": "Musick",
+            "PWS_MB": 34.89
+          },
+          {
+            "Id": 17176,
+            "Name": "Musick",
+            "PWS_MB": 64.28
+          },
+          {
+            "Id": 10776,
+            "Name": "Musick",
+            "PWS_MB": 8.12
+          },
+          {
+            "Id": 12924,
+            "Name": "Musick",
+            "PWS_MB": 25.98
+          },
+          {
+            "Id": 12728,
+            "Name": "Musick",
+            "PWS_MB": 6.1
+          },
+          {
+            "Id": 3792,
+            "Name": "Musick",
+            "PWS_MB": 10.1
+          }
+        ]
+      },
+      {
+        "total_mb": 148.14,
+        "proc_count": 6,
+        "procs": [
+          {
+            "Id": 5928,
+            "Name": "Musick",
+            "PWS_MB": 31.96
+          },
+          {
+            "Id": 20532,
+            "Name": "Musick",
+            "PWS_MB": 66.13
+          },
+          {
+            "Id": 19672,
+            "Name": "Musick",
+            "PWS_MB": 7.89
+          },
+          {
+            "Id": 19580,
+            "Name": "Musick",
+            "PWS_MB": 25.91
+          },
+          {
+            "Id": 10636,
+            "Name": "Musick",
+            "PWS_MB": 10.14
+          },
+          {
+            "Id": 22272,
+            "Name": "Musick",
+            "PWS_MB": 6.11
+          }
+        ]
+      },
+      {
+        "total_mb": 151.51,
+        "proc_count": 6,
+        "procs": [
+          {
+            "Id": 3308,
+            "Name": "Musick",
+            "PWS_MB": 32.15
+          },
+          {
+            "Id": 24460,
+            "Name": "Musick",
+            "PWS_MB": 69.3
+          },
+          {
+            "Id": 15912,
+            "Name": "Musick",
+            "PWS_MB": 8.03
+          },
+          {
+            "Id": 20024,
+            "Name": "Musick",
+            "PWS_MB": 25.75
+          },
+          {
+            "Id": 6444,
+            "Name": "Musick",
+            "PWS_MB": 10.16
+          },
+          {
+            "Id": 12992,
+            "Name": "Musick",
+            "PWS_MB": 6.12
+          }
+        ]
+      }
+    ],
+    "B": [
+      {
+        "total_mb": 180.69,
+        "proc_count": 8,
+        "procs": [
+          {
+            "Id": 2104,
+            "Name": "Musick",
+            "PWS_MB": 29.05
+          },
+          {
+            "Id": 8924,
+            "Name": "Musick",
+            "PWS_MB": 66.07
+          },
+          {
+            "Id": 17196,
+            "Name": "Musick",
+            "PWS_MB": 8.86
+          },
+          {
+            "Id": 1888,
+            "Name": "Musick",
+            "PWS_MB": 28.01
+          },
+          {
+            "Id": 18024,
+            "Name": "Musick",
+            "PWS_MB": 9.99
+          },
+          {
+            "Id": 4480,
+            "Name": "Musick",
+            "PWS_MB": 6.09
+          },
+          {
+            "Id": 22232,
+            "Name": "python",
+            "PWS_MB": 31.82
+          },
+          {
+            "Id": 16820,
+            "Name": "conhost",
+            "PWS_MB": 0.8
+          }
+        ]
+      },
+      {
+        "total_mb": 193.3,
+        "proc_count": 8,
+        "procs": [
+          {
+            "Id": 13648,
+            "Name": "Musick",
+            "PWS_MB": 28.67
+          },
+          {
+            "Id": 5808,
+            "Name": "Musick",
+            "PWS_MB": 72.98
+          },
+          {
+            "Id": 23728,
+            "Name": "Musick",
+            "PWS_MB": 8.76
+          },
+          {
+            "Id": 21992,
+            "Name": "Musick",
+            "PWS_MB": 34.01
+          },
+          {
+            "Id": 5256,
+            "Name": "Musick",
+            "PWS_MB": 6.12
+          },
+          {
+            "Id": 14752,
+            "Name": "Musick",
+            "PWS_MB": 9.97
+          },
+          {
+            "Id": 16908,
+            "Name": "python",
+            "PWS_MB": 31.99
+          },
+          {
+            "Id": 19980,
+            "Name": "conhost",
+            "PWS_MB": 0.8
+          }
+        ]
+      },
+      {
+        "total_mb": 181.68,
+        "proc_count": 8,
+        "procs": [
+          {
+            "Id": 19000,
+            "Name": "Musick",
+            "PWS_MB": 31.76
+          },
+          {
+            "Id": 2940,
+            "Name": "Musick",
+            "PWS_MB": 64.61
+          },
+          {
+            "Id": 17440,
+            "Name": "Musick",
+            "PWS_MB": 8.81
+          },
+          {
+            "Id": 15208,
+            "Name": "Musick",
+            "PWS_MB": 27.83
+          },
+          {
+            "Id": 15356,
+            "Name": "Musick",
+            "PWS_MB": 6.11
+          },
+          {
+            "Id": 5260,
+            "Name": "Musick",
+            "PWS_MB": 9.98
+          },
+          {
+            "Id": 2844,
+            "Name": "python",
+            "PWS_MB": 31.78
+          },
+          {
+            "Id": 7676,
+            "Name": "conhost",
+            "PWS_MB": 0.8
+          }
+        ]
+      }
+    ],
+    "C": [
+      {
+        "total_mb": 211.42,
+        "proc_count": 8,
+        "procs": [
+          {
+            "Id": 2104,
+            "Name": "Musick",
+            "PWS_MB": 30.65
+          },
+          {
+            "Id": 8924,
+            "Name": "Musick",
+            "PWS_MB": 76.72
+          },
+          {
+            "Id": 17196,
+            "Name": "Musick",
+            "PWS_MB": 8.96
+          },
+          {
+            "Id": 1888,
+            "Name": "Musick",
+            "PWS_MB": 34.4
+          },
+          {
+            "Id": 18024,
+            "Name": "Musick",
+            "PWS_MB": 9.99
+          },
+          {
+            "Id": 4480,
+            "Name": "Musick",
+            "PWS_MB": 6.29
+          },
+          {
+            "Id": 22232,
+            "Name": "python",
+            "PWS_MB": 43.61
+          },
+          {
+            "Id": 16820,
+            "Name": "conhost",
+            "PWS_MB": 0.8
+          }
+        ]
+      },
+      {
+        "total_mb": 219.85,
+        "proc_count": 8,
+        "procs": [
+          {
+            "Id": 13648,
+            "Name": "Musick",
+            "PWS_MB": 30.3
+          },
+          {
+            "Id": 5808,
+            "Name": "Musick",
+            "PWS_MB": 82.48
+          },
+          {
+            "Id": 23728,
+            "Name": "Musick",
+            "PWS_MB": 8.92
+          },
+          {
+            "Id": 21992,
+            "Name": "Musick",
+            "PWS_MB": 37.19
+          },
+          {
+            "Id": 5256,
+            "Name": "Musick",
+            "PWS_MB": 6.3
+          },
+          {
+            "Id": 14752,
+            "Name": "Musick",
+            "PWS_MB": 9.97
+          },
+          {
+            "Id": 16908,
+            "Name": "python",
+            "PWS_MB": 43.89
+          },
+          {
+            "Id": 19980,
+            "Name": "conhost",
+            "PWS_MB": 0.8
+          }
+        ]
+      },
+      {
+        "total_mb": 212.09,
+        "proc_count": 8,
+        "procs": [
+          {
+            "Id": 19000,
+            "Name": "Musick",
+            "PWS_MB": 33.36
+          },
+          {
+            "Id": 2940,
+            "Name": "Musick",
+            "PWS_MB": 76.52
+          },
+          {
+            "Id": 17440,
+            "Name": "Musick",
+            "PWS_MB": 9.09
+          },
+          {
+            "Id": 15208,
+            "Name": "Musick",
+            "PWS_MB": 32.08
+          },
+          {
+            "Id": 15356,
+            "Name": "Musick",
+            "PWS_MB": 6.3
+          },
+          {
+            "Id": 5260,
+            "Name": "Musick",
+            "PWS_MB": 9.98
+          },
+          {
+            "Id": 2844,
+            "Name": "python",
+            "PWS_MB": 43.96
+          },
+          {
+            "Id": 7676,
+            "Name": "conhost",
+            "PWS_MB": 0.8
+          }
+        ]
+      }
+    ],
+    "D": [
+      {
+        "total_mb": 251.14,
+        "proc_count": 8,
+        "procs": [
+          {
+            "Id": 2104,
+            "Name": "Musick",
+            "PWS_MB": 31.16
+          },
+          {
+            "Id": 8924,
+            "Name": "Musick",
+            "PWS_MB": 78.1
+          },
+          {
+            "Id": 17196,
+            "Name": "Musick",
+            "PWS_MB": 8.96
+          },
+          {
+            "Id": 1888,
+            "Name": "Musick",
+            "PWS_MB": 72.28
+          },
+          {
+            "Id": 18024,
+            "Name": "Musick",
+            "PWS_MB": 9.99
+          },
+          {
+            "Id": 4480,
+            "Name": "Musick",
+            "PWS_MB": 6.24
+          },
+          {
+            "Id": 22232,
+            "Name": "python",
+            "PWS_MB": 43.61
+          },
+          {
+            "Id": 16820,
+            "Name": "conhost",
+            "PWS_MB": 0.8
+          }
+        ]
+      },
+      {
+        "total_mb": 255.59,
+        "proc_count": 8,
+        "procs": [
+          {
+            "Id": 13648,
+            "Name": "Musick",
+            "PWS_MB": 31.45
+          },
+          {
+            "Id": 5808,
+            "Name": "Musick",
+            "PWS_MB": 84.52
+          },
+          {
+            "Id": 23728,
+            "Name": "Musick",
+            "PWS_MB": 8.92
+          },
+          {
+            "Id": 21992,
+            "Name": "Musick",
+            "PWS_MB": 69.8
+          },
+          {
+            "Id": 5256,
+            "Name": "Musick",
+            "PWS_MB": 6.24
+          },
+          {
+            "Id": 14752,
+            "Name": "Musick",
+            "PWS_MB": 9.97
+          },
+          {
+            "Id": 16908,
+            "Name": "python",
+            "PWS_MB": 43.89
+          },
+          {
+            "Id": 19980,
+            "Name": "conhost",
+            "PWS_MB": 0.8
+          }
+        ]
+      },
+      {
+        "total_mb": 249.26,
+        "proc_count": 8,
+        "procs": [
+          {
+            "Id": 19000,
+            "Name": "Musick",
+            "PWS_MB": 34.46
+          },
+          {
+            "Id": 2940,
+            "Name": "Musick",
+            "PWS_MB": 77.89
+          },
+          {
+            "Id": 17440,
+            "Name": "Musick",
+            "PWS_MB": 8.91
+          },
+          {
+            "Id": 15208,
+            "Name": "Musick",
+            "PWS_MB": 67
+          },
+          {
+            "Id": 15356,
+            "Name": "Musick",
+            "PWS_MB": 6.26
+          },
+          {
+            "Id": 5260,
+            "Name": "Musick",
+            "PWS_MB": 9.98
+          },
+          {
+            "Id": 2844,
+            "Name": "python",
+            "PWS_MB": 43.96
+          },
+          {
+            "Id": 7676,
+            "Name": "conhost",
+            "PWS_MB": 0.8
+          }
+        ]
+      }
+    ]
+  }
+}

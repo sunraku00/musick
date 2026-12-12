@@ -1,10 +1,17 @@
-import type { Album, Artist, Playlist, PlaylistDetails, SearchResult, SourceMeta, StreamInfo, Track } from './types';
+import type { Album, Artist, FloatingLyricsPayload, LyricsCandidate, LyricsResult, Playlist, PlaylistDetails, SavedTrackLyrics, SearchResult, SourceMeta, StreamInfo, Track } from './types';
 
 export const IPC_CHANNELS = {
   SEARCH: 'music:search',
   GET_TRACK: 'music:get-track',
   GET_ARTIST: 'music:get-artist',
   GET_ALBUM: 'music:get-album',
+  GET_LYRICS: 'music:get-lyrics',
+  SEARCH_LYRICS: 'music:search-lyrics',
+  GET_RELATED_TRACKS: 'music:get-related-tracks',
+  DB_GET_CUSTOM_LYRICS: 'db:get-custom-lyrics',
+  DB_SAVE_CUSTOM_LYRICS: 'db:save-custom-lyrics',
+  DB_SAVE_LYRICS_OFFSET: 'db:save-lyrics-offset',
+  DB_DELETE_CUSTOM_LYRICS: 'db:delete-custom-lyrics',
   RESOLVE_STREAM: 'music:resolve-stream',
   PREFETCH_STREAM: 'music:prefetch-stream',
   CLEAR_STREAM_CACHE: 'music:clear-stream-cache',
@@ -40,6 +47,9 @@ export const IPC_CHANNELS = {
   BACKUP_VALIDATE: 'backup:validate',
   BACKUP_RESTORE: 'backup:restore',
   LIBRARY_CHANGED: 'library:changed',
+  OVERLAY_LYRICS_UPDATE: 'overlay:lyrics-update',
+  OVERLAY_LYRICS_DATA: 'overlay:lyrics-data',
+  WINDOW_MINIMIZED_CHANGED: 'app:window-minimized-changed',
 } as const;
 
 export type LibraryChangeEvent =
@@ -81,6 +91,13 @@ export interface MusicApi {
   getTrack(sourceId: string): Promise<Track>;
   getArtist(sourceId: string): Promise<Artist>;
   getAlbum(sourceId: string): Promise<Album>;
+  getLyrics(sourceId: string, title?: string, artist?: string, durationSec?: number): Promise<LyricsResult>;
+  searchLyricsCandidates?(query: string): Promise<LyricsCandidate[]>;
+  getRelatedTracks?(sourceId: string): Promise<Track[]>;
+  dbGetCustomLyrics?(sourceId: string): Promise<SavedTrackLyrics | null>;
+  dbSaveCustomLyrics?(sourceId: string, lyrics: LyricsResult, offsetMs?: number): Promise<void>;
+  dbSaveLyricsOffset?(sourceId: string, offsetMs: number): Promise<void>;
+  dbDeleteCustomLyrics?(sourceId: string): Promise<void>;
   resolveStream(sourceId: string, options?: { bypassCache?: boolean }): Promise<StreamInfo>;
   prefetchStream?(sourceId: string): Promise<StreamInfo | null>;
   clearStreamCache?(): Promise<boolean>;
@@ -118,6 +135,9 @@ export interface MusicApi {
   onLibraryChanged(callback: (event: LibraryChangeEvent) => void): () => void;
   onSuspend(callback: () => void): () => void;
   onResume(callback: () => void): () => void;
+  updateFloatingLyrics?(payload: FloatingLyricsPayload): void;
+  onFloatingLyricsData?(callback: (payload: FloatingLyricsPayload) => void): () => void;
+  onWindowMinimizedChanged?(callback: (isMinimized: boolean) => void): () => void;
 }
 
 declare global {

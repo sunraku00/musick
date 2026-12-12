@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import * as fs from 'fs';
 import * as path from 'path';
-import type { Playlist, PlaylistDetails, PlaylistTrackItem, Track } from '../../shared/types';
+import type { LyricsLine, LyricsResult, Playlist, PlaylistDetails, PlaylistTrackItem, SavedTrackLyrics, Track } from '../../shared/types';
 
 export interface SavedPlaybackState {
   currentTrack: Track | null;
@@ -207,6 +207,20 @@ export class DatabaseService {
         this.db.exec('ALTER TABLE queue ADD COLUMN original_position INTEGER DEFAULT 0');
       }
     } catch {}
+
+    // Pastikan tabel track_lyrics tersedia (idempoten, menjaga schema_meta v2 tetap kompatibel)
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS track_lyrics (
+        source_id TEXT PRIMARY KEY,
+        has_custom INTEGER NOT NULL DEFAULT 0,
+        source_label TEXT,
+        has_timestamps INTEGER NOT NULL DEFAULT 0,
+        lines_json TEXT,
+        text TEXT,
+        offset_ms INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
+      );
+    `);
   }
 
   getSetting(key: string): string | null {
@@ -976,6 +990,106 @@ export class DatabaseService {
     }
 
     return { restoredPlaylists, restoredTracks };
+  }
+
+  getTrackLyrics(sourceId: string): SavedTrackLyrics | null {
+    const cleanId = String(sourceId || '').trim();
+    if (!cleanId) return null;
+    const row = this.db
+      .prepare('SELECT source_id, has_custom, source_label, has_timestamps, lines_json, text, offset_ms FROM track_lyrics WHERE source_id = ?')
+      .get(cleanId) as
+      | {
+          source_id: string;
+          has_custom: number;
+          source_label: string | null;
+          has_timestamps: number;
+          lines_json: string | null;
+          text: string | null;
+          offset_ms: number;
+        }
+      | undefined;
+    if (!row) return null;
+
+    let lyrics: LyricsResult | null = null;
+    if (row.has_custom === 1 && row.source_label === 'AI Whisper (Lokal)') {
+      // Bersihkan hasil transkripsi AI Whisper lama yang tidak akurat agar bisa mengambil lirik asli
+      this.deleteCustomLyrics(cleanId);
+      return {
+        sourceId: row.source_id,
+        hasCustom: false,
+        lyrics: null,
+        offsetMs: Number(row.offset_ms || 0),
+      };
+    }
+    if (row.has_custom === 1) {
+      let lines: LyricsLine[] = [];
+      try {
+        if (row.lines_json) lines = JSON.parse(row.lines_json) as LyricsLine[];
+      } catch {
+        lines = [];
+      }
+      lyrics = {
+        available: true,
+        hasTimestamps: row.has_timestamps === 1 && lines.length > 0,
+        lines,
+        text: row.text || '',
+        source: row.source_label || 'Lirik Kustom (Lokal)',
+      };
+    }
+
+    return {
+      sourceId: row.source_id,
+      hasCustom: row.has_custom === 1,
+      lyrics,
+      offsetMs: Number(row.offset_ms || 0),
+    };
+  }
+
+  saveCustomLyrics(sourceId: string, lyrics: LyricsResult, offsetMs?: number): void {
+    const cleanId = String(sourceId || '').trim();
+    if (!cleanId) return;
+    const existing = this.getTrackLyrics(cleanId);
+    const effectiveOffset = offsetMs !== undefined ? Math.round(offsetMs) : (existing?.offsetMs ?? 0);
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO track_lyrics (source_id, has_custom, source_label, has_timestamps, lines_json, text, offset_ms, updated_at)
+         VALUES (?, 1, ?, ?, ?, ?, ?, datetime('now'))`
+      )
+      .run(
+        cleanId,
+        lyrics.source || 'Lirik Kustom (Lokal)',
+        lyrics.hasTimestamps && lyrics.lines.length > 0 ? 1 : 0,
+        JSON.stringify(lyrics.lines || []),
+        lyrics.text || '',
+        effectiveOffset
+      );
+  }
+
+  saveLyricsOffset(sourceId: string, offsetMs: number): void {
+    const cleanId = String(sourceId || '').trim();
+    if (!cleanId) return;
+    const rounded = Math.round(offsetMs);
+    const existing = this.db.prepare('SELECT source_id FROM track_lyrics WHERE source_id = ?').get(cleanId);
+    if (existing) {
+      this.db
+        .prepare("UPDATE track_lyrics SET offset_ms = ?, updated_at = datetime('now') WHERE source_id = ?")
+        .run(rounded, cleanId);
+    } else {
+      this.db
+        .prepare(
+          `INSERT INTO track_lyrics (source_id, has_custom, source_label, has_timestamps, lines_json, text, offset_ms, updated_at)
+           VALUES (?, 0, NULL, 0, NULL, NULL, ?, datetime('now'))`
+        )
+        .run(cleanId, rounded);
+    }
+  }
+
+  deleteCustomLyrics(sourceId: string): void {
+    const cleanId = String(sourceId || '').trim();
+    if (!cleanId) return;
+    this.db
+      .prepare("UPDATE track_lyrics SET has_custom = 0, source_label = NULL, has_timestamps = 0, lines_json = NULL, text = NULL, updated_at = datetime('now') WHERE source_id = ?")
+      .run(cleanId);
   }
 
   close(): void {

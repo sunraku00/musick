@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useModalEscapeAndFocus } from '../utils/modalA11y';
 
 export interface RestoreSummary {
   playlistCount: number;
@@ -29,21 +30,19 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement | null>(null);
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useModalEscapeAndFocus({
+    isOpen: Boolean(isOpen && summary),
+    onCancel,
+    initialFocusRef: mode === 'replace' ? cancelBtnRef : confirmBtnRef,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
 
-    const timer = setTimeout(() => {
-      confirmBtnRef.current?.focus();
-    }, 50);
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onCancel();
-      } else if (e.key === 'Tab') {
-        // Jebakan fokus aksesibilitas
+      if (e.key === 'Tab') {
         if (!modalRef.current) return;
         const focusable = modalRef.current.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -64,10 +63,9 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      clearTimeout(timer);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onCancel]);
+  }, [isOpen]);
 
   if (!isOpen || !summary) return null;
 
@@ -79,11 +77,8 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
       aria-labelledby="restore-preview-title"
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.75)',
+        inset: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.65)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -94,53 +89,58 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
       <div
         ref={modalRef}
         style={{
-          backgroundColor: '#242424',
-          borderRadius: '10px',
-          padding: '28px',
+          backgroundColor: 'var(--bg-surface)',
+          borderRadius: 'var(--radius-lg)',
+          padding: '24px',
           width: '460px',
           maxWidth: '90vw',
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.8)',
-          border: '1px solid #383838',
+          boxShadow: 'var(--shadow-modal)',
+          border: '1px solid var(--border-subtle)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         <h3
           id="restore-preview-title"
-          style={{ margin: '0 0 16px 0', fontSize: '18px', fontWeight: 700, color: '#ffffff' }}
+          style={{ margin: '0 0 16px 0', fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}
         >
           Pratinjau Pemulihan Perpustakaan
         </h3>
 
-        {/* Ringkasan Konten Cadangan */}
         <div
           id="restore-summary-box"
           style={{
-            backgroundColor: '#1a1a1a',
-            borderRadius: '6px',
-            padding: '16px',
+            backgroundColor: 'var(--bg-elevated)',
+            borderRadius: 'var(--radius-sm)',
+            padding: '14px 16px',
             marginBottom: '20px',
-            border: '1px solid #2e2e2e',
+            border: '1px solid var(--border-subtle)',
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
             fontSize: '13px',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dddddd' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
             <span>Jumlah Playlist:</span>
-            <span style={{ fontWeight: 600, color: '#ffffff' }}>{summary.playlistCount}</span>
+            <span className="musick-tabular" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+              {summary.playlistCount}
+            </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dddddd' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
             <span>Total Lagu dalam Playlist:</span>
-            <span style={{ fontWeight: 600, color: '#ffffff' }}>{summary.totalTrackCount}</span>
+            <span className="musick-tabular" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+              {summary.totalTrackCount}
+            </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dddddd' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
             <span>Lagu Disukai:</span>
-            <span style={{ fontWeight: 600, color: '#ffffff' }}>{summary.likedTrackCount}</span>
+            <span className="musick-tabular" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+              {summary.likedTrackCount}
+            </span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dddddd' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
             <span>Data Riwayat:</span>
-            <span style={{ fontWeight: 600, color: summary.hasHistory ? '#1db954' : '#888888' }}>
+            <span style={{ fontWeight: 600, color: summary.hasHistory ? 'var(--accent-text)' : 'var(--text-muted)' }}>
               {summary.hasHistory ? 'Tersedia' : 'Tidak Ada'}
             </span>
           </div>
@@ -150,21 +150,21 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
               style={{
                 marginTop: '6px',
                 padding: '8px 10px',
-                backgroundColor: '#3d2812',
-                borderRadius: '4px',
-                color: '#ffc107',
+                backgroundColor: 'var(--danger-bg)',
+                border: '1px solid var(--danger-border)',
+                borderRadius: 'var(--radius-sm)',
+                color: 'var(--danger)',
                 fontSize: '12px',
-                lineHeight: '1.4',
+                lineHeight: 1.45,
               }}
             >
-              ⚠️ {summary.unavailableTrackCount} lagu berasal dari sumber yang tidak lagi dikenal dan akan ditandai sebagai &quot;tidak tersedia&quot;.
+              {summary.unavailableTrackCount} lagu berasal dari sumber yang tidak lagi dikenal dan akan ditandai sebagai &quot;tidak tersedia&quot;.
             </div>
           )}
         </div>
 
-        {/* Pilihan Mode Pemulihan */}
-        <div style={{ marginBottom: '24px' }}>
-          <div style={{ fontSize: '13px', fontWeight: 600, color: '#ffffff', marginBottom: '10px' }}>
+        <div style={{ marginBottom: '22px' }}>
+          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '10px' }}>
             Pilih Mode Pemulihan:
           </div>
 
@@ -175,9 +175,9 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
                 alignItems: 'flex-start',
                 gap: '10px',
                 padding: '10px 12px',
-                borderRadius: '6px',
-                backgroundColor: mode === 'merge' ? '#2a2a2a' : 'transparent',
-                border: mode === 'merge' ? '1px solid #1db954' : '1px solid #333333',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: mode === 'merge' ? 'var(--accent-soft)' : 'transparent',
+                border: mode === 'merge' ? '1px solid var(--accent-text)' : '1px solid var(--border-subtle)',
                 cursor: 'pointer',
               }}
             >
@@ -188,13 +188,13 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
                 value="merge"
                 checked={mode === 'merge'}
                 onChange={() => onModeChange('merge')}
-                style={{ marginTop: '2px', accentColor: '#1db954' }}
+                style={{ marginTop: '2px', accentColor: 'var(--accent-text)' }}
               />
               <div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#ffffff' }}>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
                   Gabungkan (Merge) - Rekomendasi
                 </div>
-                <div style={{ fontSize: '12px', color: '#999999', marginTop: '2px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                   Menambahkan lagu dan playlist dari cadangan tanpa menghapus data perpustakaan yang sudah ada.
                 </div>
               </div>
@@ -206,9 +206,9 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
                 alignItems: 'flex-start',
                 gap: '10px',
                 padding: '10px 12px',
-                borderRadius: '6px',
-                backgroundColor: mode === 'replace' ? '#331d1d' : 'transparent',
-                border: mode === 'replace' ? '1px solid #e22134' : '1px solid #333333',
+                borderRadius: 'var(--radius-sm)',
+                backgroundColor: mode === 'replace' ? 'var(--danger-bg)' : 'transparent',
+                border: mode === 'replace' ? '1px solid var(--danger-border)' : '1px solid var(--border-subtle)',
                 cursor: 'pointer',
               }}
             >
@@ -219,13 +219,13 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
                 value="replace"
                 checked={mode === 'replace'}
                 onChange={() => onModeChange('replace')}
-                style={{ marginTop: '2px', accentColor: '#e22134' }}
+                style={{ marginTop: '2px', accentColor: 'var(--danger)' }}
               />
               <div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#ffffff' }}>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
                   Ganti (Replace)
                 </div>
-                <div style={{ fontSize: '12px', color: '#aaaaaa', marginTop: '2px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
                   Menghapus seluruh playlist dan lagu disukai saat ini, lalu menggantinya dengan data cadangan ini (salinan aman otomatis dibuat di .pre-restore.bak).
                 </div>
               </div>
@@ -233,25 +233,14 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
           </div>
         </div>
 
-        {/* Tombol Aksi */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
           <button
             id="btn-cancel-restore"
+            ref={cancelBtnRef}
+            type="button"
             onClick={onCancel}
             disabled={isSubmitting}
-            style={{
-              padding: '8px 18px',
-              backgroundColor: '#333333',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              fontSize: '13px',
-              fontWeight: 600,
-              cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              transition: 'background-color 0.15s',
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#444444')}
-            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#333333')}
+            className="musick-btn-secondary"
           >
             Batal
           </button>
@@ -259,25 +248,11 @@ export const RestorePreviewModal: React.FC<RestorePreviewModalProps> = ({
           <button
             ref={confirmBtnRef}
             id="btn-confirm-restore"
+            type="button"
             onClick={onConfirm}
             disabled={isSubmitting}
-            style={{
-              padding: '8px 20px',
-              backgroundColor: mode === 'replace' ? '#e22134' : '#1db954',
-              color: mode === 'replace' ? '#ffffff' : '#000000',
-              border: 'none',
-              borderRadius: '6px',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              transition: 'background-color 0.15s',
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.backgroundColor = mode === 'replace' ? '#f03a4c' : '#1ed760')
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.backgroundColor = mode === 'replace' ? '#e22134' : '#1db954')
-            }
+            className={mode === 'replace' ? 'musick-btn-danger' : 'musick-btn-primary'}
+            style={{ minHeight: '40px' }}
           >
             {isSubmitting ? 'Memulihkan...' : mode === 'replace' ? 'Ganti Perpustakaan' : 'Gabungkan Data'}
           </button>

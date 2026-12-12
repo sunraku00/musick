@@ -4,6 +4,7 @@ import { usePlayer } from '../contexts/PlayerContext';
 import { useLibrary } from '../contexts/LibraryContext';
 import type { Artist, Track } from '../../shared/types';
 import { AddToPlaylistModal } from '../components/PlaylistModal';
+import { HeartIcon, MusicNoteIcon, PlayIcon, PlayNextIcon, PlusIcon, QueueIcon } from '../components/Icons';
 
 export const ArtistPage: React.FC = () => {
   const { selectedArtistId, navigateToAlbum, navigateTo } = useNavigation();
@@ -55,28 +56,29 @@ export const ArtistPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div style={{ padding: '36px 32px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '32px' }}>
-          <div style={{ width: '140px', height: '140px', borderRadius: '50%', backgroundColor: '#242424', animation: 'pulse 1.5s infinite ease-in-out' }} />
-          <div style={{ flex: 1 }}>
-            <div style={{ height: '32px', width: '240px', backgroundColor: '#242424', borderRadius: '4px', marginBottom: '12px' }} />
-            <div style={{ height: '16px', width: '120px', backgroundColor: '#242424', borderRadius: '4px' }} />
-          </div>
-        </div>
+      <div style={{ padding: '48px 28px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+        Memuat profil artis...
       </div>
     );
   }
 
   if (errorMessage) {
     return (
-      <div style={{ padding: '36px 32px' }}>
-        <div style={{ backgroundColor: '#2d1515', border: '1px solid #5c2222', color: '#ff8a8a', padding: '16px', borderRadius: '6px' }}>
-          ⚠️ {errorMessage}
-        </div>
-        <button
-          onClick={() => navigateTo('search')}
-          style={{ marginTop: '16px', padding: '8px 16px', backgroundColor: '#282828', color: '#ffffff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+      <div style={{ padding: '32px 28px', maxWidth: '800px', margin: '0 auto' }}>
+        <div
+          style={{
+            backgroundColor: 'var(--danger-bg)',
+            border: '1px solid var(--danger-border)',
+            color: 'var(--danger)',
+            padding: '16px',
+            borderRadius: 'var(--radius-sm)',
+            marginBottom: '16px',
+            fontSize: '13px',
+          }}
         >
+          {errorMessage}
+        </div>
+        <button type="button" onClick={() => navigateTo('search')} className="musick-btn-secondary">
           Kembali ke Pencarian
         </button>
       </div>
@@ -85,69 +87,63 @@ export const ArtistPage: React.FC = () => {
 
   if (!artist) {
     return (
-      <div style={{ padding: '60px 32px', textAlign: 'center', color: '#888888' }}>
+      <div style={{ padding: '48px 28px', textAlign: 'center', color: 'var(--text-secondary)' }}>
         Artis tidak ditemukan.
       </div>
     );
   }
 
   return (
-    <div style={{ padding: '32px', maxWidth: '1000px', margin: '0 auto' }}>
+    <div style={{ padding: '32px 28px 64px', maxWidth: '1000px', margin: '0 auto' }}>
       {/* Header Artis */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '28px', marginBottom: '32px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '32px', flexWrap: 'wrap' }}>
         {artist.imageUrl ? (
           <img
             src={artist.imageUrl}
             alt={artist.name}
-            style={{ width: '160px', height: '160px', borderRadius: '50%', objectFit: 'cover', boxShadow: '0 8px 24px rgba(0,0,0,0.5)' }}
+            style={{ width: '140px', height: '140px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
           />
         ) : (
           <div
             style={{
-              width: '160px',
-              height: '160px',
+              width: '140px',
+              height: '140px',
               borderRadius: '50%',
-              backgroundColor: '#282828',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '64px',
+              color: 'var(--text-muted)',
+              fontSize: '40px',
+              fontWeight: 700,
+              flexShrink: 0,
             }}
           >
-            👤
+            {artist.name.slice(0, 1).toUpperCase()}
           </div>
         )}
 
-        <div>
-          <span style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '1px', color: '#b3b3b3' }}>
-            Artis
-          </span>
-          <h1 id="artist-title" style={{ fontSize: '36px', fontWeight: 800, margin: '8px 0 16px 0', color: '#ffffff' }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>Artis</span>
+          <h1
+            id="artist-title"
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: 'clamp(24px, 3.5vw, 34px)',
+              fontWeight: 700,
+              margin: '6px 0 14px 0',
+              color: 'var(--text-primary)',
+              letterSpacing: '-0.02em',
+            }}
+          >
             {artist.name}
           </h1>
 
           {artist.topTracks && artist.topTracks.length > 0 && (
-            <button
-              id="btn-play-all"
-              onClick={handlePlayAll}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                backgroundColor: '#1db954',
-                color: '#000000',
-                border: 'none',
-                padding: '12px 24px',
-                borderRadius: '500px',
-                fontSize: '14px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                transition: 'transform 0.1s, background-color 0.1s',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.04)')}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1.0)')}
-            >
-              ▶ Putar Semua
+            <button id="btn-play-all" type="button" onClick={handlePlayAll} className="musick-btn-primary">
+              <PlayIcon size={16} />
+              <span>Putar Semua</span>
             </button>
           )}
         </div>
@@ -155,137 +151,123 @@ export const ArtistPage: React.FC = () => {
 
       {/* Lagu Terpopuler */}
       {artist.topTracks && artist.topTracks.length > 0 && (
-        <section style={{ marginBottom: '40px' }}>
-          <h2 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 16px 0', color: '#ffffff' }}>
+        <section style={{ marginBottom: '36px' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 14px 0', color: 'var(--text-primary)' }}>
             Lagu Populer
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             {artist.topTracks.map((track, idx) => {
               const isCurrent = playerState.currentTrack?.id === track.id;
+              const liked = isLiked(track.id);
               return (
                 <div
                   key={track.id || idx}
-                  className="track-row artist-track-row"
+                  className={`track-row artist-track-row musick-track-row${isCurrent ? ' is-current' : ''}`}
+                  tabIndex={0}
                   onClick={() => handleTrackClick(track as Track, idx)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 12px',
-                    borderRadius: '4px',
-                    backgroundColor: isCurrent ? '#282828' : 'transparent',
-                    cursor: 'pointer',
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isCurrent) e.currentTarget.style.backgroundColor = '#181818';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isCurrent) e.currentTarget.style.backgroundColor = 'transparent';
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleTrackClick(track as Track, idx);
+                    }
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                    <span style={{ fontSize: '13px', color: isCurrent ? '#1db954' : '#777777', width: '20px' }}>
-                      {isCurrent ? '▶' : idx + 1}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
+                    <span
+                      className="musick-tabular"
+                      style={{ fontSize: '13px', color: isCurrent ? 'var(--accent-text)' : 'var(--text-muted)', width: '22px', textAlign: 'center', flexShrink: 0 }}
+                    >
+                      {isCurrent ? <PlayIcon size={14} /> : idx + 1}
                     </span>
                     {track.coverUrl && (
                       <img
                         src={track.coverUrl}
                         alt={track.title}
-                        style={{ width: '40px', height: '40px', borderRadius: '4px', objectFit: 'cover' }}
+                        style={{ width: '40px', height: '40px', borderRadius: '4px', objectFit: 'cover', flexShrink: 0 }}
                       />
                     )}
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: 500, color: isCurrent ? '#1db954' : '#ffffff' }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div
+                        style={{
+                          fontSize: '14px',
+                          fontWeight: 600,
+                          color: isCurrent ? 'var(--accent-text)' : 'var(--text-primary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
                         {track.title}
                       </div>
-                      <div style={{ fontSize: '12px', color: '#888888', marginTop: '2px' }}>
+                      <div
+                        style={{
+                          fontSize: '12px',
+                          color: 'var(--text-secondary)',
+                          marginTop: '2px',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
                         {track.album?.title || artist.name}
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                     <button
-                      className="btn-play-next"
+                      type="button"
+                      className="btn-play-next musick-icon-btn"
                       title="Putar Berikutnya"
+                      aria-label={`Putar ${track.title} berikutnya`}
                       onClick={(e) => {
                         e.stopPropagation();
                         playNext(track as Track);
                       }}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        fontSize: '13px',
-                        color: '#888888',
-                        cursor: 'pointer',
-                        padding: '4px',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-                      onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
                     >
-                      ⏭
+                      <PlayNextIcon size={15} />
                     </button>
                     <button
-                      className="btn-add-to-queue"
+                      type="button"
+                      className="btn-add-to-queue musick-icon-btn"
                       title="Tambah ke Antrean"
+                      aria-label={`Tambah ${track.title} ke antrean`}
                       onClick={(e) => {
                         e.stopPropagation();
                         addToQueue(track as Track);
                       }}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        fontSize: '13px',
-                        color: '#888888',
-                        cursor: 'pointer',
-                        padding: '4px',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-                      onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
                     >
-                      📑
+                      <QueueIcon size={15} />
                     </button>
                     <button
-                      className="btn-add-to-playlist"
+                      type="button"
+                      className="btn-add-to-playlist musick-icon-btn"
                       title="Tambah ke Playlist"
+                      aria-label={`Tambah ${track.title} ke playlist`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setModalTrack(track as Track);
                       }}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        fontSize: '14px',
-                        color: '#888888',
-                        cursor: 'pointer',
-                        padding: '4px',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.color = '#ffffff')}
-                      onMouseLeave={(e) => (e.currentTarget.style.color = '#888888')}
                     >
-                      ➕
+                      <PlusIcon size={15} />
                     </button>
                     <button
-                      className="btn-track-like"
-                      title={isLiked(track.id) ? 'Hapus dari Lagu Disukai' : 'Sukai lagu ini'}
+                      type="button"
+                      className="btn-track-like musick-icon-btn"
+                      title={liked ? 'Hapus dari Lagu Disukai' : 'Sukai lagu ini'}
+                      aria-label={liked ? 'Hapus dari Lagu Disukai' : 'Sukai lagu ini'}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleLike(track as Track);
                       }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontSize: '16px',
-                        padding: '4px',
-                        color: isLiked(track.id) ? '#1db954' : '#b3b3b3',
-                        lineHeight: 1,
-                      }}
+                      style={{ color: liked ? 'var(--liked)' : 'var(--text-secondary)' }}
                     >
-                      {isLiked(track.id) ? '💚' : '🤍'}
+                      <HeartIcon size={15} filled={liked} />
                     </button>
-                    <span style={{ fontSize: '12px', color: '#888888' }}>
-                      {track.durationSec ? `${Math.floor(track.durationSec / 60)}:${(track.durationSec % 60).toString().padStart(2, '0')}` : '--:--'}
+                    <span className="musick-tabular" style={{ fontSize: '12px', color: 'var(--text-muted)', width: '40px', textAlign: 'right' }}>
+                      {track.durationSec
+                        ? `${Math.floor(track.durationSec / 60)}:${(track.durationSec % 60).toString().padStart(2, '0')}`
+                        : '--:--'}
                     </span>
                   </div>
                 </div>
@@ -298,44 +280,49 @@ export const ArtistPage: React.FC = () => {
       {/* Diskografi Album */}
       {artist.albums && artist.albums.length > 0 && (
         <section id="artist-albums">
-          <h2 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 16px 0', color: '#ffffff' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 14px 0', color: 'var(--text-primary)' }}>
             Album
           </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(156px, 1fr))', gap: '14px' }}>
             {artist.albums.map((alb) => (
-              <div
+              <button
                 key={alb.id}
+                type="button"
                 data-album-card={alb.id}
+                className="musick-card musick-card-interactive"
                 onClick={() => navigateToAlbum(alb.id)}
-                style={{
-                  backgroundColor: '#181818',
-                  padding: '16px',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  border: '1px solid #282828',
-                  transition: 'background-color 0.15s',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#242424')}
-                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#181818')}
+                style={{ padding: '12px', textAlign: 'left', width: '100%' }}
               >
                 {alb.coverUrl ? (
                   <img
                     src={alb.coverUrl}
                     alt={alb.title}
-                    style={{ width: '100%', aspectRatio: '1/1', borderRadius: '4px', objectFit: 'cover', marginBottom: '10px' }}
+                    style={{ width: '100%', aspectRatio: '1', borderRadius: 'var(--radius-sm)', objectFit: 'cover', marginBottom: '10px', display: 'block' }}
                   />
                 ) : (
-                  <div style={{ width: '100%', aspectRatio: '1/1', borderRadius: '4px', backgroundColor: '#282828', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '32px', marginBottom: '10px' }}>
-                    💿
+                  <div
+                    style={{
+                      width: '100%',
+                      aspectRatio: '1',
+                      borderRadius: 'var(--radius-sm)',
+                      backgroundColor: 'var(--bg-elevated)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--text-muted)',
+                      marginBottom: '10px',
+                    }}
+                  >
+                    <MusicNoteIcon size={28} />
                   </div>
                 )}
-                <div style={{ fontSize: '14px', fontWeight: 600, color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {alb.title}
                 </div>
-                <div style={{ fontSize: '12px', color: '#888888', marginTop: '4px' }}>
+                <div className="musick-tabular" style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '3px' }}>
                   {alb.year || 'Album'}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </section>
