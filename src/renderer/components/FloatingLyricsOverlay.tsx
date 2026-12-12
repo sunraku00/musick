@@ -19,12 +19,12 @@ export const FloatingLyricsOverlay: React.FC<{ initialPayload?: FloatingLyricsPa
   }
 
   const isLight = data.theme === 'light';
-  const bg = isLight ? 'rgba(246, 245, 240, 0.34)' : 'rgba(17, 17, 16, 0.28)';
-  const border = isLight ? 'rgba(22, 22, 20, 0.12)' : 'rgba(255, 255, 255, 0.14)';
+  const bg = isLight ? 'rgba(255, 255, 255, 0.64)' : 'rgba(17, 17, 16, 0.28)';
+  const border = isLight ? 'rgba(22, 22, 20, 0.16)' : 'rgba(255, 255, 255, 0.14)';
   const primaryColor = isLight ? '#161614' : '#f5f5f0';
-  const mutedColor = isLight ? 'rgba(22, 22, 20, 0.62)' : 'rgba(245, 245, 240, 0.64)';
+  const mutedColor = isLight ? 'rgba(22, 22, 20, 0.56)' : 'rgba(245, 245, 240, 0.64)';
   const textShadow = isLight
-    ? '0 1px 2px rgba(255, 255, 255, 0.95), 0 0 6px rgba(255, 255, 255, 0.78)'
+    ? 'none'
     : '0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.70)';
 
   const words = data.currentLine.trim().split(/\s+/).filter(Boolean);
@@ -57,7 +57,7 @@ export const FloatingLyricsOverlay: React.FC<{ initialPayload?: FloatingLyricsPa
           padding: '5px 14px 6px 8px',
           borderRadius: '0 0 14px 14px',
           backgroundColor: bg,
-          backdropFilter: 'blur(8px)',
+          backdropFilter: isLight ? 'blur(14px) saturate(1.2)' : 'blur(8px)',
           borderLeft: `1px solid ${border}`,
           borderRight: `1px solid ${border}`,
           borderBottom: `1px solid ${border}`,
